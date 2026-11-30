@@ -33,6 +33,44 @@ export default function ClientLoginForm({ nextPath, initialMode = "login" }: Cli
   const [resetMode, setResetMode] = useState(false);
   const [signupMode, setSignupMode] = useState(initialMode === "signup");
 
+  async function resendConfirmation() {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setMessage("Enter your email above, then request a new confirmation email.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const emailRedirectTo = window.location.origin + "/auth/callback";
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: normalizedEmail,
+        options: { emailRedirectTo },
+      });
+
+      if (error) {
+        const errorText = error.message.toLowerCase();
+        setMessage(
+          errorText.includes("already confirmed")
+            ? "This email may already be confirmed. Try logging in or use Forgot password."
+            : errorText.includes("rate") || errorText.includes("too many")
+              ? "Please wait a few minutes before requesting another confirmation email."
+              : "We couldn’t request a confirmation email. Check the email address and try again shortly.",
+        );
+        return;
+      }
+
+      setMessage("If this account still needs confirmation, a new email is on its way. Check your inbox and spam folder.");
+    } catch {
+      setMessage("We couldn’t reach the email service just now. Please try again shortly.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -88,7 +126,7 @@ export default function ClientLoginForm({ nextPath, initialMode = "login" }: Cli
       }
       const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
       if (error) {
-        setMessage("That email and password didn’t match. Try again or reset your password.");
+        setMessage("That email and password didn’t match. If you still need to confirm this account, use “Resend confirmation email” below. Otherwise, reset your password.");
         return;
       }
       const demoId = demoIdFromPath(destination);
@@ -142,6 +180,7 @@ export default function ClientLoginForm({ nextPath, initialMode = "login" }: Cli
       {!resetMode && (signupMode
         ? <button type="button" onClick={() => { setSignupMode(false); setPassword(""); setMessage(""); }} className="w-full text-sm font-semibold text-blue-700 hover:underline">Already have an account? Log in</button>
         : <Link href="/signup" className="block w-full text-center text-sm font-semibold text-blue-700 hover:underline">Create a free account</Link>)}
+      {!resetMode && <button type="button" onClick={resendConfirmation} disabled={busy} className="w-full text-sm font-semibold text-blue-700 hover:underline disabled:opacity-60">Resend confirmation email</button>}
       {message && <p aria-live="polite" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">{message}</p>}
     </form>
   );

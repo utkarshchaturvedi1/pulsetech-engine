@@ -435,6 +435,7 @@ function testLayoutConstraints() {
   assert(
     setupAssistant.includes("resolveWebsiteChatLeadAlert") &&
       setupAssistant.includes("New lead alerts will be sent to:") &&
+      setupAssistant.includes("return inviteReadyMessage(business, demoId);") &&
       setupAssistant.includes("Email: ${recipients.email}") &&
       setupAssistant.includes('SMS: ${recipients.sms || "Not configured for this demo"}'),
     "Peter shows the configured business lead-alert destinations before testing"

@@ -431,6 +431,15 @@ function testLayoutConstraints() {
     "two-panel demo must not depend on the remote webp avatar URL"
   );
 
+  const setupAssistant = readSrc("src/components/PulseTechEngineChat.tsx");
+  assert(
+    setupAssistant.includes("resolveWebsiteChatLeadAlert") &&
+      setupAssistant.includes("New lead alerts will be sent to:") &&
+      setupAssistant.includes("Email: ${recipients.email}") &&
+      setupAssistant.includes('SMS: ${recipients.sms || "Not configured for this demo"}'),
+    "Peter shows the configured business lead-alert destinations before testing"
+  );
+
   const customerAi = readSrc("src/components/CustomerAI.tsx");
   assert(
     customerAi.includes("fallbackLabel={business.businessName"),

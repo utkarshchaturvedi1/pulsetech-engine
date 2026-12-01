@@ -62,11 +62,11 @@ function inviteReadyMessage(business: BusinessProfile | null, demoId: string): s
   const alertDestinations = [
     `Email: ${recipients.email}`,
     `SMS: ${recipients.sms || "Not configured for this demo"}`,
-  ].join("\\n");
+  ].join("\n");
 
   return INVITE_READY_MESSAGE.replace(
-    "\\n\\nNow put it to work.",
-    `\\n\\nNew lead alerts will be sent to:\\n${alertDestinations}\\n\\nNow put it to work.`
+    "\n\nNow put it to work.",
+    `\n\nNew lead alerts will be sent to:\n${alertDestinations}\n\nNow put it to work.`
   );
 }
 

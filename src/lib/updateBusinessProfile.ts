@@ -76,10 +76,14 @@ Rules:
   };
 
   const patch = data.patch || data.profile || {};
-  if (Object.keys(patch.removeValues || {}).length && !/\b(change|correct|replace|remove|delete|stop|instead|no longer|actually|now|not|waiv|waved)\b/i.test(feedback)) {
-    throw new Error("An additive owner request cannot replace existing business instructions.");
+  const isExplicitCorrection = /\b(change|correct|replace|remove|delete|stop|instead|no longer|actually|now|not|waiv|waved)\b/i.test(feedback);
+  const safePatch = { ...patch };
+  if (Object.keys(patch.removeValues || {}).length && !isExplicitCorrection) {
+    // The model can misclassify an addition as a correction. Keep additive
+    // requests additive instead of failing the entire owner update.
+    delete safePatch.removeValues;
   }
-  const profile = mergeOwnerProfileUpdate(business, patch);
+  const profile = mergeOwnerProfileUpdate(business, safePatch);
   const changes = summarizeOwnerProfileChanges(business, profile);
   const reply =
     data.reply?.trim() ||

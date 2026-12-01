@@ -7,6 +7,7 @@ import { configuredCheckoutProviders } from "@/lib/billingProviders";
 import { loadSharedProfile } from "@/lib/sharedProfileStore";
 import "./portal-theme.css";
 import ClientInviteForm from "./ClientInviteForm";
+import ClientBusinessSetup from "./ClientBusinessSetup";
 import ClientSignOutButton from "./ClientSignOutButton";
 import ClientHandoverRequest from "./ClientHandoverRequest";
 import ClientCheckout from "./ClientCheckout";
@@ -73,10 +74,11 @@ export default async function ClientPortalPage({ searchParams }: { searchParams?
     </section>}
     {accountError ? <MessagePanel title="We’re finishing your account setup">Your client account database setup needs attention. Please contact PulseTech and we’ll help.</MessagePanel> : !account ? <section className="pt-portal-card rounded-[22px] border p-7">
       <h1 className="text-2xl font-semibold text-slate-950">No client account is connected</h1>
-      <p className="mt-2 text-slate-600">This sign-in email is not linked to a PulseTech client account yet.</p>
+      <p className="mt-2 text-slate-600">You’re signed in. Add your company website to create your assistant and try its chat and inbound voice experience.</p>
+      <ClientBusinessSetup />
       {admin && <div className="mt-7 border-t border-slate-200 pt-6"><h2 className="text-lg font-semibold">Invite a client</h2><p className="mt-1 text-sm text-slate-600">Connect an existing saved business profile to a client login.</p><ClientInviteForm /></div>}
     </section> : account.handover_status === "live" ? <LiveDashboard account={account} profile={profile} leads={leads} leadTableReady={!leadResult.error} weekly={weeklyResult?.error ? null : (weeklyResult?.data?.[0] as { new_enquiries: number; converted_leads: number } | undefined) || null} /> : <PreLaunchDashboard account={account} profile={profile} />}
-    <PlanPricingSection />
+    {account && <PlanPricingSection />}
     {account && billingSchemaReady && <UsageSummary usage={usageResult?.error ? null : (usageResult?.data?.[0] as { website_chat_conversations: number; inbound_voice_minutes: number } | undefined) || null} />}
     {account && <ClientInstallation demoId={account.demo_id} domain={account.allowed_domain} phone={account.phone_status === "live" && account.billing_status === "paid" && (process.env.VERCEL_ENV !== "production" || account.billing_environment === "live") ? account.inbound_phone : null} baseUrl={(process.env.PULSETECH_PUBLIC_BASE_URL || "").replace(/\/$/, "")} enabled={billingSchemaReady && account.billing_status === "paid" && account.website_status === "live" && !!account.launch_checked_at && !!account.allowed_domain && (process.env.VERCEL_ENV !== "production" || account.billing_environment === "live")} />}
     {account && <a href="/api/client/export" className="inline-block font-semibold text-blue-700 underline">Download your lead data</a>}

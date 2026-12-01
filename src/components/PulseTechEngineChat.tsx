@@ -8,6 +8,7 @@ import { analyzeWebsite } from "../lib/websiteAnalyzer";
 import { BusinessProfile } from "../types/business";
 import {
   formatLeadAlertsConfigured,
+  resolveWebsiteChatLeadAlert,
   isValidLeadAlertEmail,
   LEAD_ALERT_EMAIL_PROMPT,
   LEAD_ALERT_SMS_PROMPT,
@@ -52,6 +53,22 @@ const INVITE_READY_MESSAGE = `Your AI Sales Employee is ready.
 I've analyzed your website and built it around your business, your services, and the customers you serve.
 
 Now put it to work. Test it like a real customer, challenge it, and see how it handles the conversation. Find something missing? Tell me. I'll fix it instantly.`;
+
+function inviteReadyMessage(business: BusinessProfile | null, demoId: string): string {
+  if (!business) return INVITE_READY_MESSAGE;
+  const recipients = resolveWebsiteChatLeadAlert(business, demoId);
+  if (!recipients.ok) return INVITE_READY_MESSAGE;
+
+  const alertDestinations = [
+    `Email: ${recipients.email}`,
+    `SMS: ${recipients.sms || "Not configured for this demo"}`,
+  ].join("\\n");
+
+  return INVITE_READY_MESSAGE.replace(
+    "\\n\\nNow put it to work.",
+    `\\n\\nNew lead alerts will be sent to:\\n${alertDestinations}\\n\\nNow put it to work.`
+  );
+}
 
 function getProgressLabel(progress: number): string {
   if (progress < 20) return "Connecting to your website...";
@@ -107,7 +124,7 @@ export default function PulseTechEngineChat({
     if (business && shouldCollectLeadAlertSetup(business)) {
       return LEAD_ALERT_EMAIL_PROMPT;
     }
-    return INVITE_READY_MESSAGE;
+    return inviteReadyMessage(business, demoId);
   });
   const pendingEmailRef = useRef("");
   const inviteSeededRef = useRef(false);

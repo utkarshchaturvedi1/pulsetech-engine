@@ -43,7 +43,7 @@ function priceCopyKey(sentence: string): string | null {
 
 /** Remove repeated statements from owner pricing copy without changing amounts or terms. */
 export function deduplicatePricingText(text: string): string {
-  const fragments = text.match(/[^.!?]+[.!?]?/g) || [text];
+  const fragments = text.match(/[^.!?;]+[.!?;]?/g) || [text];
   const kept: string[] = [];
   const keys = new Map<string, number>();
   const normalized = new Set<string>();

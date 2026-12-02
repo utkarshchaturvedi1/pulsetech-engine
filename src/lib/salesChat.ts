@@ -13,7 +13,6 @@ import {
   buildFailedLeadHandoffCustomerMessage,
   resolveWebsiteChatCustomerHandoffReply,
 } from "./schedulingPolicy";
-import { buildAgreedPreferredTimeAsk, classifyConversationNeedTone } from "./salesConversation";
 import {
   buildTurnControlBlock,
   buildValidationCorrection,
@@ -205,21 +204,7 @@ export async function generateSalesReply(
   const ownerAsk: string | null = null;
   const priceTurn = messageAsksPricingOrBilling(latestUser?.content || "") || asksVisitPrice(latestUser?.content);
   const factAnswer = answerBusinessFactQuestion(business, latestUser?.content || "");
-  if (
-    !deterministicHandoffReply &&
-    !alreadyScheduled &&
-    decision.missingRequiredFields.length === 1 &&
-    decision.missingRequiredFields[0] === "preferredTiming" &&
-    decision.visitorRequestedProceedOrCompleted
-  ) {
-    deterministicHandoffReply = buildAgreedPreferredTimeAsk(
-      business,
-      classifyConversationNeedTone(
-        salesState.customerNeed || salesState.primaryNeed,
-        business
-      )
-    );
-  } else if (handoff.attempted && !deterministicHandoffReply) {
+  if (handoff.attempted && !deterministicHandoffReply) {
     deterministicHandoffReply = buildFailedLeadHandoffCustomerMessage(business);
   } else if (
     !handoff.attempted &&

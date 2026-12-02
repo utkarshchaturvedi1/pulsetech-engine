@@ -50,6 +50,7 @@ import {
   setLeadHandoffTestDelivery,
 } from "../src/lib/leadHandoff";
 import { assistantAskedForName, buildVisitAvailabilityReply, generateSalesReply, sanitizeUnsupportedExpertiseBoilerplate } from "../src/lib/salesChat";
+import { asksVisitPrice } from "../src/lib/pricingScope";
 import {
   commitSharedProfile,
   loadSharedProfile,
@@ -4360,6 +4361,19 @@ function testCrossBusinessBallparkFollowUp() {
   );
 }
 function testVisitAvailabilityDoesNotPromiseOrReprice() {
+  assert(
+    !asksVisitPrice("Can someone visit tomorrow?"),
+    "a visit availability request must not be classified as a visit-fee question"
+  );
+  assert(
+    asksVisitPrice("How much is the site visit fee?"),
+    "an explicit visit-fee question must still use the visit-price path"
+  );
+  assert(
+    !asksVisitPrice("How much will solar installation cost?"),
+    "installation pricing must not be mistaken for a site-visit fee question"
+  );
+
   const state = createInitialSalesState();
   state.preferredTiming = "tomorrow";
   const reply = buildVisitAvailabilityReply(state, "Can someone visit tomorrow?");

@@ -3542,12 +3542,12 @@ function testSalesConversationIntelligenceRegression() {
     "sticky need must remain after address capture"
   );
   assert(
-    !shouldAttemptLeadHandoff(
+    shouldAttemptLeadHandoff(
       afterAddress,
       "closure",
       "400 Main St, Dallas TX 75201"
     ),
-    "completing contacts must not hand off"
+    "completing name, phone, and address must trigger lead handoff"
   );
 
   // 6) Preserve handoff — preferred timing / agreement / exactly-one handoff.
@@ -3567,12 +3567,12 @@ function testSalesConversationIntelligenceRegression() {
     `time without agreement must ask to arrange, got ${timeWithoutAgreement}`
   );
   assert(
-    !shouldAttemptLeadHandoff(
+    shouldAttemptLeadHandoff(
       { ...ready, preferredTiming: "tomorrow morning" },
       "closure",
       "tomorrow morning"
     ),
-    "handoff must not fire without agreement"
+    "lead handoff must not wait for appointment agreement"
   );
   const agreedAsk = resolvePostContactConversationReply(
     { ...ready, customerAgreed: true, appointmentIntent: true },

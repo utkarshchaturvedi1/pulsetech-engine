@@ -123,8 +123,18 @@ export function removeRepeatedPendingLeadAsk(
   );
   if (!alreadyAsked) return reply;
   const fragments = reply.match(/[^.!?]+(?:[.!?]+|$)/g) || [reply];
-  const filtered = fragments.filter((fragment) => !pattern.test(fragment)).join(" ").trim();
-  return filtered || reply.trim();
+  const filtered = fragments
+    .filter((fragment) => !pattern.test(fragment))
+    .filter((fragment) => !/\bthat sounds like a great project|we(?:'d| would) be happy to help\b/i.test(fragment))
+    .join(" ")
+    .trim();
+  if (filtered) return filtered;
+  const resumeCopy: Record<"name" | "phone" | "address", string> = {
+    name: "To continue, share your name and I’ll take it from there.",
+    phone: "To continue, share the best phone number for the team to reach you.",
+    address: "To continue, share the service address.",
+  };
+  return resumeCopy[field];
 }
 
 export function assistantAskedForName(

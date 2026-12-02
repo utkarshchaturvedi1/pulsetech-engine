@@ -267,14 +267,19 @@ async function run() {
     assert(/depends/.test(failed.reply),'Model failure must still return scoped safe pricing');
     delete process.env.OPENAI_API_KEY;
     process.env.OPENAI_API_KEY = 'test-api-key';
-    globalThis.fetch = (async () => { throw new Error('model timeout'); }) as typeof fetch;
+    let preContactPriceModelCalls = 0;
+    globalThis.fetch = (async () => {
+      preContactPriceModelCalls += 1;
+      throw new Error('model timeout');
+    }) as typeof fetch;
     const preContactPriceOutage = await generateSalesReply(
       business,
       [{ role: 'user', content: 'I want to install equipment at home. How much will it cost?' }],
       createInitialSalesState()
     );
-    assert(/total|project/i.test(preContactPriceOutage.reply), 'A model outage must still answer the unknown project-price question safely');
-    assert(preContactPriceOutage.reply.includes(PRE_CONTACT_ASK_FIRST_NAME), 'A model outage must still advance the pre-contact lead flow');
+    assert(/total|project/i.test(preContactPriceOutage.reply), 'Pre-contact price questions must answer the unknown project-price question safely');
+    assert(preContactPriceOutage.reply.includes(PRE_CONTACT_ASK_FIRST_NAME), 'Pre-contact price questions must advance lead capture');
+    assert.equal(preContactPriceModelCalls, 0, 'Pre-contact pricing should not wait for a slow model response');
     delete process.env.OPENAI_API_KEY;
     const checkerRejects = (async () => new Response(JSON.stringify({ id: 'resp_check', object: 'response', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"answersQuestion":true}', annotations: [] }] }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
     const checkerFails = (async () => { throw new Error('checker unavailable'); }) as typeof fetch;

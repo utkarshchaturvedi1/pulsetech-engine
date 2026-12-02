@@ -288,7 +288,9 @@ export async function generateSalesReply(
     const pricePrefix = priceTurn ? `${buildIntentAwarePriceAnswer(salesState, business, latestUser?.content)} ` : "";
     deterministicHandoffReply = `${pricePrefix}${factAnswer}${deterministicHandoffReply ? ` ${deterministicHandoffReply}` : ""}`.trim();
   }
-  if (
+  if (ownerAsk && !deterministicHandoffReply) {
+    deterministicHandoffReply = `Thanks for letting me know. ${ownerAsk}`;
+  } else if (
     ownerAsk &&
     deterministicHandoffReply &&
     !deterministicHandoffReply.includes(ownerAsk)

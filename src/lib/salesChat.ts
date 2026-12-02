@@ -249,10 +249,14 @@ export async function generateSalesReply(
   const completeLead = Boolean(
     salesState.lead.name?.trim() && salesState.lead.phone?.trim() && salesState.lead.address?.trim()
   );
-  // A failed or unavailable alert must never replace an answer to the customer's
-  // question. Keep the truthful price explanation first and report a new failure
-  // afterward only once.
-  if (priceTurn && completeLead && (handoff.attempted || (decision.handoffReady && !alreadyScheduled) || Boolean(ownerAsk))) {
+  const pricing = scopedPricing(business);
+  const useModelForUnknownPrice = Boolean(
+    priceTurn && completeLead && !asksVisitPrice(latestUser?.content) &&
+      !pricing.service && process.env.OPENAI_API_KEY
+  );
+  // Use the model for unknown project prices when available so it can answer the
+  // specific question with relevant factors. Keep a safe deterministic fallback.
+  if (priceTurn && completeLead && !useModelForUnknownPrice && (handoff.attempted || (decision.handoffReady && !alreadyScheduled) || Boolean(ownerAsk))) {
     const priceReply = buildPostContactPriceReply(salesState, business, latestUser?.content);
     if (priceReply) {
       const firstFailureNotice =
@@ -300,7 +304,6 @@ export async function generateSalesReply(
     deterministicHandoffReply = `${deterministicHandoffReply} ${ownerAsk}`;
   }
 
-  const pricing = scopedPricing(business);
   // An explicit request for a saved contact fact must survive model/checker
   // failure. Keep any pending contact or owner question on the same turn.
   if (visitorRequestsBusinessPhone(latestUser?.content) && business.phone?.trim() &&
@@ -309,11 +312,12 @@ export async function generateSalesReply(
   }
   // Unknown service pricing merits a need-specific explanation. Deterministic
   // handoff acknowledgements stay fast; no model call just to close a lead.
-  const enrichPrice = priceTurn && !asksVisitPrice(latestUser?.content) && !pricing.service &&
-    !!salesState.lead.name && !!salesState.lead.phone && !!salesState.lead.address &&
-    !!process.env.OPENAI_API_KEY && !handoff.attempted && !alreadyScheduled;
-  const safePriceFallback = deterministicHandoffReply || buildPostContactPriceReply(salesState, business, latestUser?.content);
+  const enrichPrice = useModelForUnknownPrice;
   if (enrichPrice) deterministicHandoffReply = null;
+  const fallbackPrice = buildPostContactPriceReply(salesState, business, latestUser?.content);
+  const safePriceFallback = enrichPrice
+    ? [fallbackPrice, ownerAsk].filter(Boolean).join(" ")
+    : deterministicHandoffReply || fallbackPrice;
   if (deterministicHandoffReply) {
     console.log("[chatTiming]", {
       conversationId: salesState.conversationId || "(none)",

@@ -387,9 +387,18 @@ ${extra}`
   let reply: string;
   try {
     reply = await requestReply();
-  } catch (error) {
-    if (!enrichPrice) throw error;
-    reply = safePriceFallback;
+  } catch {
+    // AI outages must not turn a customer turn into an HTTP error. Continue
+    // with the saved deterministic answer or the next unanswered owner prompt.
+    reply = enrichPrice
+      ? safePriceFallback
+      : ownerClarification && pending
+        ? ownerQuestionClarification(pending)
+        : ownerAsk || resolveDeterministicPreContactReply(
+            salesState,
+            business,
+            latestUser?.content
+          ) || buildPostContactNextStepReply(salesState, business);
   }
   let validation = validateSalesReply(
     reply,

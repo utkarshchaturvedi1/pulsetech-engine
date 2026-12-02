@@ -75,6 +75,33 @@ function replyIncludesDuration(reply: string): boolean {
   return /\b(?:\d+(?:\s*[-–]\s*\d+)?|a few|few|several|multiple|one|two|three|four|five|six|seven|eight|nine|ten|couple of)\s*(?:hours?|days?|weeks?|months?)\b/i.test(reply);
 }
 
+export function removeRepeatedPendingLeadAsk(
+  reply: string,
+  messages: SalesChatMessage[],
+  state: SalesState
+): string {
+  const field = state.requiredLeadFields.find(
+    (candidate): candidate is "name" | "phone" | "address" =>
+      (candidate === "name" || candidate === "phone" || candidate === "address") &&
+      !state.lead[candidate] &&
+      !state.refusedLeadFields.includes(candidate)
+  );
+  if (!field) return reply;
+  const patterns: Record<"name" | "phone" | "address", RegExp> = {
+    name: /\\b(?:what(?:['’]s| is) your (?:first )?name|may i (?:have|get|ask) your (?:first )?name|what should i call you)\\b/i,
+    phone: /\\b(?:best (?:phone )?number|phone number|reach you|call you)\\b/i,
+    address: /\\b(?:service address|what(?:['’]s| is) (?:the |your )?address|property address)\\b/i,
+  };
+  const pattern = patterns[field];
+  const alreadyAsked = messages.some(
+    (message) => message.role === "assistant" && pattern.test(message.content)
+  );
+  if (!alreadyAsked) return reply;
+  const fragments = reply.match(/[^.!?]+(?:[.!?]+|$)/g) || [reply];
+  const filtered = fragments.filter((fragment) => !pattern.test(fragment)).join(" ").trim();
+  return filtered || reply.trim();
+}
+
 export function assistantAskedForName(
   assistantText: string | null | undefined
 ): boolean {
@@ -510,6 +537,8 @@ ${extra}`
   ) {
     reply = normalizePreContactPriceReply(reply, messages, salesState, business);
   }
+
+  reply = removeRepeatedPendingLeadAsk(reply, messages, salesState);
 
   reply = sanitizeUnsupportedExpertiseBoilerplate(reply, latestUser?.content || "");
 

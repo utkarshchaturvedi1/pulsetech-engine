@@ -20,6 +20,14 @@ const updated = mergeOwnerProfileUpdate(business, {
 });
 assert(updated.leadQuestions.includes(business.leadQuestions[0]), 'Adding a question must retain previous owner questions');
 assert(updated.systemPrompt.includes(business.systemPrompt), 'Adding a rule must retain previous owner rules');
+const pendingPhoneState = createInitialSalesState();
+const timeReplyWithRepeatedPhone = 'A typical installation takes 1–3 days. What\'s the best phone number to reach you?';
+const phonePromptHistory = [{ role: 'assistant' as const, content: 'What\'s the best phone number to reach you?' }];
+assert.equal(removeRepeatedPendingLeadAsk(timeReplyWithRepeatedPhone, phonePromptHistory, pendingPhoneState), 'A typical installation takes 1–3 days.');
+const firstNamePromptHistory = [{ role: 'assistant' as const, content: 'What\'s your first name?' }];
+assert.equal(removeRepeatedPendingLeadAsk('A typical installation takes 1–3 days. What\'s your first name?', firstNamePromptHistory, createInitialSalesState()), 'A typical installation takes 1–3 days.');
+console.log('PASS — answer interruptions without repeating an already-pending lead question');
+
 const state = createInitialSalesState();
 state.customerNeed = state.primaryNeed = 'Install equipment in my garage';
 const price = buildIntentAwarePriceAnswer(state, business);
@@ -39,7 +47,7 @@ assert.match(cleanPricing.visit, /waived if you proceed/i, 'Preserve the visit f
 assert.equal((cleanPricing.visit.match(/Installation cost|actual cost/gi) || []).length, 1, 'Remove repeated total-price caveats');
 console.log('PASS — accumulated owner rules and visit-fee pricing scope');
 
-import { generateSalesReply } from '../src/lib/salesChat';
+import { generateSalesReply, removeRepeatedPendingLeadAsk } from '../src/lib/salesChat';
 import { evaluateHandoffReadiness, shouldAttemptLeadHandoff, buildLeadNotificationEmail } from '../src/lib/leadHandoff';
 import { buildPricingApproachAnswer } from '../src/lib/schedulingPolicy';
 import { validateSalesReply, updateSalesStateFromTurn } from '../src/lib/salesController';

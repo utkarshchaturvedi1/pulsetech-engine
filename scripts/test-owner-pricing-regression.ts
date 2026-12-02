@@ -32,6 +32,7 @@ const noisyPricing = createBusinessProfile({
 const cleanPricing = scopedPricing(noisyPricing);
 assert.equal((cleanPricing.service.match(/\$49/g) || []).length, 1, 'Repeated monthly price should be shown once');
 assert.equal((cleanPricing.visit.match(/\$85/g) || []).length, 1, 'Repeated visit fee should be shown once');
+assert.doesNotMatch(cleanPricing.service, /\$85/, 'Estimation fees must stay separate from service pricing');
 assert.match(cleanPricing.visit, /system size and site conditions/i, 'Keep the main project cost factors');
 assert.match(cleanPricing.visit, /exact installation quote/i, 'Keep the assessment step for the quote');
 assert.match(cleanPricing.visit, /waived if you proceed/i, 'Preserve the visit fee waiver');

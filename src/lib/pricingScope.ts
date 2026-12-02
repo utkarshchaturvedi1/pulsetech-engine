@@ -27,7 +27,7 @@ function priceCopyKey(sentence: string): string | null {
   if (amount && /\b(subscription|maintenance|monthly|per month)\b|\/month/i.test(sentence)) {
     return `recurring:${amount}`;
   }
-  if (amount && /\b(visit|estimation|estimate|assessment|diagnostic|call[- ]?out)\b/i.test(sentence)) {
+  if (amount && /\b(fee|visit|estimation|estimate|assessment|diagnostic|call[- ]?out)\b/i.test(sentence)) {
     return `visit-fee:${amount}`;
   }
   if (!amount && /\b(installation|project|overall|total)\b/i.test(sentence) &&

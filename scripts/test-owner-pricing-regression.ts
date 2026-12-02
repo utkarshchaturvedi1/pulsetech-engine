@@ -238,6 +238,7 @@ async function run() {
     const requestedDuringQualification=await generateSalesReply({...phoneProfile,leadQuestions:business.leadQuestions,ownerLeadQuestions:business.leadQuestions},[{role:'user',content:'What is your business phone number?'}],secured());
     assert(requestedDuringQualification.reply.includes(phoneProfile.phone));
     assert(requestedDuringQualification.reply.includes(business.leadQuestions[0]),'A phone request must not discard pending owner qualification');
+    process.env.OPENAI_API_KEY = 'test-api-key';
     const scopedSameSentence = 'The total depends on equipment capacity and installation distance; a $20 diagnostic visit fee applies and is waived if work proceeds. Would you like to arrange a consultation?';
     for (const separator of ['; ', ', ', ' and ', ' but ']) {
       assert.equal(feeOnlyPriceReply(`The total depends on capacity${separator}a $20 diagnostic visit fee applies.`,business,'What is the total?'),false);
@@ -264,6 +265,7 @@ async function run() {
     globalThis.fetch=(async()=>new Response(JSON.stringify({error:{message:'Unavailable'}}),{status:400,headers:{'Content-Type':'application/json'}})) as typeof fetch;
     const failed=await generateSalesReply({...business,leadQuestions:[]},[{role:'user',content:'How much is the full project?'}],secured());
     assert(/depends/.test(failed.reply),'Model failure must still return scoped safe pricing');
+    delete process.env.OPENAI_API_KEY;
     const checkerRejects = (async () => new Response(JSON.stringify({ id: 'resp_check', object: 'response', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"answersQuestion":true}', annotations: [] }] }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
     const checkerFails = (async () => { throw new Error('checker unavailable'); }) as typeof fetch;
 

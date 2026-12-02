@@ -293,9 +293,7 @@ export async function generateSalesReply(
     deterministicHandoffReply = `${pricePrefix}${factAnswer}${deterministicHandoffReply ? ` ${deterministicHandoffReply}` : ""}`.trim();
   }
   if (ownerAsk && !deterministicHandoffReply) {
-    deterministicHandoffReply = ownerQuestionCompletedThisTurn
-      ? `Thanks for letting me know. ${ownerAsk}`
-      : ownerAsk;
+    deterministicHandoffReply = ownerAsk;
   } else if (
     ownerAsk &&
     deterministicHandoffReply &&

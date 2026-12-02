@@ -412,8 +412,6 @@ export function buildTimeWithoutAgreementReply(
   state: SalesState,
   business: BusinessProfile
 ): string {
-  const tone = needToneFromState(state, business);
-  const step = nextStepArticleNoun(business, tone);
   const timing = state.preferredTiming?.trim();
   if (timing) {
     return `I can't confirm availability for ${timing}. The team needs to verify the schedule before a visit can be set.`;

@@ -208,6 +208,22 @@ export async function generateSalesReply(
   // Optional owner qualification questions are not part of lead capture.
   const ownerAsk: string | null = null;
   const priceTurn = messageAsksPricingOrBilling(latestUser?.content || "") || asksVisitPrice(latestUser?.content);
+  const completeLead = Boolean(
+    salesState.lead.name?.trim() && salesState.lead.phone?.trim() && salesState.lead.address?.trim()
+  );
+  // A failed or unavailable alert must never replace an answer to the customer's
+  // question. Keep the truthful price explanation first and report a new failure
+  // afterward only once.
+  if (priceTurn && completeLead && (handoff.attempted || (decision.handoffReady && !alreadyScheduled))) {
+    const priceReply = buildPostContactPriceReply(salesState, business, latestUser?.content);
+    if (priceReply) {
+      const firstFailureNotice =
+        handoff.status === "FAILED" && previousState?.leadDeliveryStatus !== "FAILED"
+          ? ` ${buildFailedLeadHandoffCustomerMessage(business)}`
+          : "";
+      deterministicHandoffReply = `${priceReply}${firstFailureNotice}`.trim();
+    }
+  }
   const factAnswer = answerBusinessFactQuestion(business, latestUser?.content || "");
   if (handoff.attempted && !deterministicHandoffReply) {
     deterministicHandoffReply = buildFailedLeadHandoffCustomerMessage(business);

@@ -3,6 +3,88 @@ import { verifiedPricingRulesText } from "./businessProfile";
 
 export const VISIT_SCOPE_RE = /\b(visit(?:ing)?|diagnostic|diagnosis|call[- ]?out|dispatch|inspection|assessment)\b/i;
 
+
+const PRICE_COPY_STOP_WORDS = new Set([
+  "a", "an", "and", "are", "also", "at", "be", "by", "can", "for", "from",
+  "have", "if", "in", "is", "it", "of", "on", "only", "our", "per", "the",
+  "this", "to", "we", "will", "with", "you", "your", "start", "starting",
+  "starts", "charge", "charges", "charged", "apply", "applies", "fee",
+]);
+
+function pricingCopyWords(text: string): Set<string> {
+  return new Set(
+    text.toLowerCase()
+      .replace(/\$([0-9,]+)(?:\.([0-9]+))?/g, " $1 $2 ")
+      .replace(/\bmonthly\b|\bper month\b|\/month\b/gi, " month ")
+      .match(/[a-z0-9]+/g)
+      ?.map((word) => word.length > 4 && word.endsWith("s") ? word.slice(0, -1) : word)
+      .filter((word) => !PRICE_COPY_STOP_WORDS.has(word)) || []
+  );
+}
+
+function priceCopyKey(sentence: string): string | null {
+  const amount = sentence.match(/\$\s?([0-9][0-9,]*(?:\.[0-9]+)?)/)?.[1]?.replace(/,/g, "") || "";
+  if (amount && /\b(subscription|maintenance|monthly|per month)\b|\/month/i.test(sentence)) {
+    return `recurring:${amount}`;
+  }
+  if (amount && /\b(visit|estimation|estimate|assessment|diagnostic|call[- ]?out)\b/i.test(sentence)) {
+    return `visit-fee:${amount}`;
+  }
+  if (!amount && /\b(installation|project|overall|total)\b/i.test(sentence) &&
+      /\b(visit|assessment|estimate|quote|site conditions)\b/i.test(sentence)) {
+    return "project-quote-conditions";
+  }
+  return null;
+}
+
+/** Remove repeated statements from owner pricing copy without changing amounts or terms. */
+export function deduplicatePricingText(text: string): string {
+  const fragments = text.match(/[^.!?]+[.!?]?/g) || [text];
+  const kept: string[] = [];
+  const keys = new Map<string, number>();
+  const normalized = new Set<string>();
+
+  for (const fragment of fragments) {
+    const sentence = fragment.trim();
+    if (!sentence) continue;
+    const exactKey = sentence.toLowerCase().replace(/[^a-z0-9$]+/g, " ").trim();
+    if (normalized.has(exactKey)) continue;
+    normalized.add(exactKey);
+
+    const category = priceCopyKey(sentence);
+    if (!category) {
+      kept.push(sentence);
+      continue;
+    }
+
+    const existingIndex = keys.get(category);
+    if (existingIndex === undefined) {
+      keys.set(category, kept.length);
+      kept.push(sentence);
+      continue;
+    }
+
+    const oldSentence = kept[existingIndex];
+    const oldWords = pricingCopyWords(oldSentence);
+    const newWords = pricingCopyWords(sentence);
+    const shared = [...newWords].filter((word) => oldWords.has(word)).length;
+    const overlap = shared / Math.max(1, Math.min(oldWords.size, newWords.size));
+    const canMerge = category === "project-quote-conditions" ||
+      category.startsWith("visit-fee:") ||
+      (category.startsWith("recurring:") && overlap >= 0.6);
+    if (!canMerge) {
+      kept.push(sentence);
+      continue;
+    }
+
+    const oldScore = oldWords.size + (/waiv/i.test(oldSentence) ? 3 : 0);
+    const newScore = newWords.size + (/waiv/i.test(sentence) ? 3 : 0);
+    if (newScore > oldScore) kept[existingIndex] = sentence;
+  }
+
+  return kept.join(" ").replace(/\s{2,}/g, " ").trim();
+}
+
 /** Preserve fee conditions with their fee, never treat them as project prices. */
 export function scopedPricing(business: BusinessProfile): { visit: string; service: string } {
   const raw = verifiedPricingRulesText(business.pricingRules) || "";
@@ -13,7 +95,7 @@ export function scopedPricing(business: BusinessProfile): { visit: string; servi
     (isVisit ? visit : service).push(part);
     previousVisit = isVisit;
   }
-  return { visit: visit.join(" "), service: service.join(" ") };
+  return { visit: deduplicatePricingText(visit.join(" ")), service: deduplicatePricingText(service.join(" ")) };
 }
 
 export function asksVisitPrice(message?: string): boolean {

@@ -3563,8 +3563,9 @@ function testSalesConversationIntelligenceRegression() {
   );
   assert(
     !!timeWithoutAgreement &&
-      /would you like to arrange/i.test(timeWithoutAgreement),
-    `time without agreement must ask to arrange, got ${timeWithoutAgreement}`
+      /can't confirm availability|cannot confirm availability|team needs to verify the schedule/i.test(timeWithoutAgreement) &&
+      !/\\b(?:booked|confirmed for|we(?:'|’)ll be there|will visit tomorrow)\\b/i.test(timeWithoutAgreement),
+    `time without agreement must avoid a booking promise, got ${timeWithoutAgreement}`
   );
   assert(
     shouldAttemptLeadHandoff(
@@ -3610,7 +3611,7 @@ function testSalesConversationIntelligenceRegression() {
 /**
  * Regression class: high-intent project need → name → phone → address-only reply
  * must NOT fire the generic consultation/arrange template. Sticky need stays
- * active and the turn routes to conversational intelligence. No handoff yet.
+ * active and the turn routes to conversational intelligence. Core details remain handoff-ready.
  * Representative project wording only — not a fountain-specific production rule.
  */
 function testStickyNeedResumesAfterBareAddress() {

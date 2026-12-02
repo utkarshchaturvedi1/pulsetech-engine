@@ -328,7 +328,7 @@ async function run() {
     assert.equal(sink.steps[4].reply, scopeQuestion, `answered property question must advance, got ${sink.steps[4].reply}`);
     assert.equal(sink.steps[4].state.lead.name, 'Alex');
     assert.equal(sink.steps[4].state.leadDeliveryStatus, 'SENT', 'answering a later owner question must not duplicate or reset the lead alert');
-    assert(!evaluateHandoffReadiness(sink.steps[4].state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(sink.steps[4].state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert.equal(sinkBusiness.pricingRules, business.pricingRules);
     assert.equal(sinkBusiness.systemPrompt, business.systemPrompt);
 

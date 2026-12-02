@@ -923,7 +923,15 @@ async function main() {
     assert(!prematureRecorded.ok, "TEST13: recorded copy is invalid before preferred time");
     const estimateSend = await maybeSendLeadHandoff(business, flow, "closure", "yes");
     assert(estimateSend.attempted === true, "TEST13: alert queued after core lead fields");
-    assert(deliveries13 === 1, "TEST13: lead alerts sent without waiting for preferred time");
+    assert(estimateSend.status === "QUEUED", `TEST13: core-field alert queued, got ${estimateSend.status}`);
+    const earlyQueued13: Array<() => void | Promise<void>> = [];
+    scheduleLeadAlertDelivery((task) => earlyQueued13.push(task), estimateSend.delivery);
+    assert(earlyQueued13.length === 1, "TEST13: core-field alert scheduled immediately");
+    assert(deliveries13 === 0, "TEST13: alert runs in the background");
+    await earlyQueued13[0]();
+    assert(deliveries13 === 1, "TEST13: core-field alert delivered before preferred time");
+    flow = applyLeadDeliveryResult(flow, estimateSend);
+    assert(flow.leadDeliveryStatus === "QUEUED", "TEST13: queued status persists before preferred time");
     assert(flow.currentObjective === "ADVANCE_TO_NEXT_STEP", `TEST13: ask preferred time next, got ${flow.currentObjective}`);
 
     flow = applyTurn(
@@ -982,14 +990,12 @@ async function main() {
     );
     scheduleLeadAlertDelivery((task) => queued13.push(task), send13.delivery);
     const handoffMs13 = Date.now() - sendStarted13;
-    assert(send13.attempted === true, "TEST13: handoff attempted on final detail");
-    assert(send13.status === "QUEUED", `TEST13: queued not claimed sent, got ${send13.status}`);
-    assert(queued13.length === 1, "TEST13: exactly one after() delivery task");
-    assert(deliveries13 === 0, "TEST13: visitor is not blocked on provider delivery");
-
-    const expectedFinal =
-      "Thanks, Victor — I've recorded your request and noted tomorrow morning as your preferred time. The team will reach out using the number you provided.";
-    const finalReply = resolveWebsiteChatCustomerHandoffReply({
+    assert(send13.attempted === false, "TEST13: providing timing does not send a duplicate lead alert");
+    assert(send13.status === "QUEUED", `TEST13: existing queued alert is preserved, got ${send13.status}`);
+    assert(queued13.length === 0, "TEST13: no second after() delivery task");
+    assert(deliveries13 === 1, "TEST13: still exactly one email+SMS delivery");
+    assert(!!lastDelivery13, "TEST13: initial delivery payload present");
+    const repeatedHandoffReply = resolveWebsiteChatCustomerHandoffReply({
       attempted: send13.attempted,
       status: send13.status,
       currentObjective: flow.currentObjective,
@@ -998,11 +1004,7 @@ async function main() {
       business,
       latestUserMessage: "tomorrow morning",
     });
-    assert(finalReply === expectedFinal, `TEST13: final wording, got ${finalReply}`);
-
-    await queued13[0]();
-    assert(deliveries13 === 1, "TEST13: exactly one email+SMS delivery");
-    assert(!!lastDelivery13, "TEST13: delivery payload present");
+    assert(repeatedHandoffReply === null, "TEST13: timing follow-up does not repeat the lead-handoff close");
 
     const dup13 = await maybeSendLeadHandoff(
       business,

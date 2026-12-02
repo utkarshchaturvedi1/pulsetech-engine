@@ -206,7 +206,7 @@ async function run() {
     for (const reply of ['I want to install a car charger in my garage I bought a new electric car','I need to repair equipment in my workshop']) {
       const described=await generateSalesReply(descriptionBusiness,[{role:'assistant',content:descriptionAsk},{role:'user',content:reply}],descriptionState);
       assert.equal(described.salesState.ownerQuestionAnswers[descriptionAsk],reply,'Verified project description must survive generic service-request filters');
-      assert(described.reply.includes(firstAsk),'Answered project question must advance to the next owner question');
+      assert(described.reply.includes(ownerBusiness.leadQuestions[0]),'Answered project question must advance to the next owner question without repeating the handoff');
       assert.equal(described.salesState.leadDeliveryStatus,'SENT','Remaining owner questions must not block the initial lead alert');
     }
     for (const [question,reply] of [['Which day is access available?','Tomorrow'],['Describe your project.','I prefer not to answer']]) {
@@ -215,7 +215,7 @@ async function run() {
       ownerQuestionReply(contextualState);
       const contextual=await generateSalesReply(contextualBusiness,[{role:'assistant',content:question},{role:'user',content:reply}],contextualState);
       assert.equal(contextual.salesState.ownerQuestionAnswers[question],reply,'Verified timing/refusal must complete the actual question');
-      assert(contextual.reply.includes(firstAsk));
+      assert(contextual.reply.includes(ownerBusiness.leadQuestions[0]),'Answered owner question advances without repeating the handoff');
       assert(/shared your request with the team/i.test(contextual.reply));
       assert.equal(contextual.salesState.leadDeliveryStatus,'SENT');
     }

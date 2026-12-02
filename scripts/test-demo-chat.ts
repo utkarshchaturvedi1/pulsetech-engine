@@ -2939,8 +2939,8 @@ async function testProfileAwareSalesConversationQuality() {
         `${sample.label}: complete name, phone, and address hand off without appointment agreement, got ${unagreedTime.salesState.leadDeliveryStatus}`
       );
       assert(
-        !PRE_QUEUE_ALERT_PROMISE_RE.test(unagreedTime.reply),
-        `${sample.label}: do not promise an alert before delivery is confirmed`
+        /recorded your request|shared your request/i.test(unagreedTime.reply),
+        `${sample.label}: confirm the lead only after successful handoff, got ${unagreedTime.reply}`
       );
       assert(
         !/\\b(?:booked|confirmed for|we(?:'|’)ll be there|will visit tomorrow)\\b/i.test(unagreedTime.reply),

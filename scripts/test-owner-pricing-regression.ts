@@ -32,7 +32,10 @@ const noisyPricing = createBusinessProfile({
 const cleanPricing = scopedPricing(noisyPricing);
 assert.equal((cleanPricing.service.match(/\$49/g) || []).length, 1, 'Repeated monthly price should be shown once');
 assert.equal((cleanPricing.visit.match(/\$85/g) || []).length, 1, 'Repeated visit fee should be shown once');
-assert.equal((cleanPricing.visit.match(/Installation cost|actual cost/gi) || []).length, 2, 'Keep one factors statement and one assessment/quote statement');
+assert.match(cleanPricing.visit, /system size and site conditions/i, 'Keep the main project cost factors');
+assert.match(cleanPricing.visit, /exact installation quote/i, 'Keep the assessment step for the quote');
+assert.match(cleanPricing.visit, /waived if you proceed/i, 'Preserve the visit fee waiver');
+assert.equal((cleanPricing.visit.match(/Installation cost|actual cost/gi) || []).length, 1, 'Remove repeated total-price caveats');
 console.log('PASS — accumulated owner rules and visit-fee pricing scope');
 
 import { generateSalesReply } from '../src/lib/salesChat';

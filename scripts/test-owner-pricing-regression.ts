@@ -190,7 +190,8 @@ async function run() {
     const openState=synchronizeOwnerQuestions(secured(),openQuestionBusiness);
     const openAsk=ownerQuestionReply(openState)!;
     const bare=await generateSalesReply(openQuestionBusiness,[{role:'assistant',content:openAsk},{role:'user',content:'Yes'}],openState);
-    assert.equal(bare.reply,openAsk,'Bare acknowledgement must not complete an open-ended question');
+    assert(bare.reply.includes(openAsk),'Bare acknowledgement must leave the open-ended question unanswered');
+    assert(/shared your request with the team/i.test(bare.reply),'complete core contact is handed off even while optional questions remain');
     assert(!bare.salesState.ownerQuestionAnswers[openAsk]);
     const explicitDescription=await generateSalesReply(openQuestionBusiness,[{role:'assistant',content:openAsk},{role:'user',content:'I want to install new equipment in my garage'}],openState);
     assert(explicitDescription.reply.includes(firstAsk),'Explicit description must advance even when the remote checker rejects/fails');

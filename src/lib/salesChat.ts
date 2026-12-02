@@ -66,6 +66,15 @@ export function sanitizeUnsupportedExpertiseBoilerplate(
   return `I don't have verified details about this business's experience or credentials to share. ${cleaned}`.trim();
 }
 
+
+function isWorkDurationQuestion(text: string): boolean {
+  return /\bhow long\b.{0,100}\b(take|last|complete|finish|install|repair|replace|build|work)\b|\bhow many (?:hours?|days?|weeks?|months?)\b|\b(?:typical )?(?:timeline|duration)\b/i.test(text);
+}
+
+function replyIncludesDuration(reply: string): boolean {
+  return /\b(?:\d+(?:\s*[-–]\s*\d+)?|a few|few|several|multiple|one|two|three|four|five|six|seven|eight|nine|ten|couple of)\s*(?:hours?|days?|weeks?|months?)\b/i.test(reply);
+}
+
 export function assistantAskedForName(
   assistantText: string | null | undefined
 ): boolean {
@@ -252,6 +261,7 @@ export async function generateSalesReply(
     pending && requiredPending && prompted && replyNeedsOwnerClarification(pending, answer)
   );
   const priceTurn = messageAsksPricingOrBilling(latestUser?.content || "") || asksVisitPrice(latestUser?.content);
+  const durationQuestion = isWorkDurationQuestion(latestUser?.content || "");
   const completeLead = Boolean(
     salesState.lead.name?.trim() && salesState.lead.phone?.trim() && salesState.lead.address?.trim()
   );
@@ -394,7 +404,7 @@ ${assistantAskedForName(previousAssistant?.content) && salesState.currentObjecti
   ? `FOLLOW-UP: The previous assistant turn already asked the customer for their name. They asked a substantive question instead of answering it. Answer that question and do not repeat or append the name request in this turn.`
   : ""}
 
-${priceTurn ? `PRICE SCOPE CHECK: The customer asks: ${latestUser?.content}.
+${durationQuestion ? "DURATION ANSWER CHECK: The customer asks how long the work or project takes. Answer that directly in the first sentence; do not replace it with a consultation, quote, scheduling, or availability question. Use a duration explicitly stated in verified business facts if available. Otherwise provide a cautious, clearly labeled general industry time range that fits the described service and scope, explain actual timing varies, and distinguish on-site work from the full project timeline when relevant. Never promise a completion date or appointment. Ask only the next required lead field if it has not already been asked." : ""}\n\n${priceTurn ? `PRICE SCOPE CHECK: The customer asks: ${latestUser?.content}.
 Active service need: ${salesState.primaryNeed || salesState.customerNeed}.
 Verified visit/diagnostic terms (NOT the total service price): ${pricing.visit || "none"}.
 Other verified pricing terms: ${pricing.service || "No exact service/project pricing provided"}.
@@ -449,10 +459,18 @@ ${extra}`
     business,
     latestUser?.content
   );
+  const durationMissing = () => durationQuestion && !replyIncludesDuration(reply);
+  const needsCorrection = () => !validation.ok || durationMissing();
 
-  if (!validation.ok) {
+  if (needsCorrection()) {
+    const correction = [
+      buildValidationCorrection(salesState, validation.reasons, business),
+      durationMissing()
+        ? "The customer asked for work duration, but the draft did not give a time range. Answer directly with a cautious general range appropriate to this service, label it as general guidance, and do not replace it with a consultation or scheduling question."
+        : "",
+    ].filter(Boolean).join("\n");
     try {
-      reply = await requestReply(buildValidationCorrection(salesState, validation.reasons, business));
+      reply = await requestReply(correction);
     } catch {
       reply = priceTurn ? safePriceFallback : ownerAsk || buildPostContactNextStepReply(salesState, business);
     }
@@ -463,13 +481,15 @@ ${extra}`
       latestUser?.content
     );
   }
-  if (!validation.ok) {
+  if (!validation.ok || durationMissing()) {
     const fallback = resolveDeterministicPreContactReply(
       salesState,
       business,
       latestUser?.content
     );
-    reply = fallback || (priceTurn ? safePriceFallback : ownerAsk || buildPostContactNextStepReply(salesState, business));
+    reply = durationMissing()
+      ? "I do not have a verified duration for this specific job. Timing depends on the work scope, site conditions, materials, and any required approvals."
+      : fallback || (priceTurn ? safePriceFallback : ownerAsk || buildPostContactNextStepReply(salesState, business));
   }
   if (priceTurn && feeOnlyPriceReply(reply, business, latestUser?.content)) reply = safePriceFallback;
   if (ownerAsk && !reply.includes(ownerAsk)) reply = safePriceFallback;

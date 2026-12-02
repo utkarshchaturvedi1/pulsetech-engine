@@ -3767,8 +3767,8 @@ function testStickyNeedResumesAfterBareAddress() {
   );
 
   assert(
-    !shouldAttemptLeadHandoff(afterAddress, "closure", addressOnly),
-    "closure handoff remains gated by its existing agreement path"
+    shouldAttemptLeadHandoff(afterAddress, "closure", addressOnly),
+    "complete core lead fields must be eligible for handoff without agreement"
   );
   assert(
     shouldAttemptLeadHandoff(afterAddress, "capture", addressOnly),

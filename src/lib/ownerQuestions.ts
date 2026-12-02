@@ -327,7 +327,8 @@ export function explicitOwnerAnswer(question: string, reply: string): boolean {
   if (/\b(prefer not to answer|do not want to answer|don'?t want to answer|rather not say)\b/i.test(text)) return true;
   if (eitherOrOptions(question)) return recognizedEitherOrAnswer(question, text) !== null;
   if (isPriceOnlyMessage(text)) return false;
-  if (YES_NO_QUESTION.test(question.trim()) && (BARE_YES_NO.test(text) || bareYesNoSentence(text) || restatesYesNo(question, text) || sentenceList(text).some(isCompoundNegativeSentence))) return true;
+  const beginsWithDirectYesNo = /^(?:yes|no|yep|nope|yeah|sure)\s*[,.:]\s*\S/i.test(text) && !/[?]/.test(text);
+  if (YES_NO_QUESTION.test(question.trim()) && (BARE_YES_NO.test(text) || beginsWithDirectYesNo || bareYesNoSentence(text) || restatesYesNo(question, text) || sentenceList(text).some(isCompoundNegativeSentence))) return true;
   const descriptionQuestion = /\b(?:describe|what)\b.*\b(?:problem|project|work|service|help)\b/i.test(question);
   return descriptionQuestion && clausesOf(text).some((clause) => !PRICE_CLAUSE.test(clause) && DESCRIPTION_ANSWER.test(clause));
 }

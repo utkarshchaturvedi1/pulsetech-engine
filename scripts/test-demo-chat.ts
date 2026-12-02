@@ -1905,32 +1905,23 @@ function testGenericPreferredTimeLeadCapture() {
   assert(!missingTime.preferredTiming, "Yes must not invent a preferred time");
   const missingDecision = evaluateHandoffReadiness(missingTime, "Yes");
   assert(
-    missingDecision.handoffReady === false,
-    "missing preferred time must not be handoff-ready"
+    missingDecision.handoffReady === true,
+    "missing preferred time does not block a complete lead"
   );
   assert(
-    missingDecision.missingRequiredFields.includes("preferredTiming"),
-    "central evaluator must report missing preferredTiming"
+    missingDecision.missingRequiredFields.length === 0,
+    "core contact fields are complete without a preferred time"
   );
   assert(
-    !shouldAttemptLeadHandoff(missingTime, "closure", "Yes"),
-    "missing preferred time must send no handoff"
-  );
-  const missingAsk = validateSalesReply(
-    SITE_ASSESSMENT_TEAM_ALERT_ASK,
-    missingTime,
-    business
-  );
-  assert(
-    missingAsk.ok,
-    `missing preferred time must ask once: ${missingAsk.reasons.join("; ")}`
+    shouldAttemptLeadHandoff(missingTime, "closure", "Yes"),
+    "complete lead may be handed off without preferred time"
   );
   const claimedRecorded = validateSalesReply(
     "Thanks, Maya — I've recorded your request. The team will contact you at the number you provided to confirm availability.",
     missingTime,
     business
   );
-  assert(!claimedRecorded.ok, "must not say the request was recorded without preferred time");
+  assert(!claimedRecorded.ok, "must not claim delivery before the alert is sent");
 
   const success = buildSuccessfulLeadHandoffCustomerMessage(
     "Maya",
@@ -1943,7 +1934,7 @@ function testGenericPreferredTimeLeadCapture() {
     "normal success close must not include the business phone number"
   );
 
-  console.log("PASS — generic preferred-time capture, sticky Yes handoff, missing-time ask");
+  console.log("PASS — generic preferred-time capture and lead handoff without timing requirement");
 }
 
 function testSolarQuestionBeforeLeadCapture() {

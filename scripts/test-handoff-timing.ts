@@ -154,7 +154,9 @@ async function main() {
   const standingWater = "Yes, there is standing water and it is urgent.";
   assert(!detectCustomerAgreement(standingWater), "TEST1: agreement false");
   const s1 = applyTurn(
-    qualifiedBase({ urgency: "NONE" }),
+    // The lead was sent when its core fields were captured; this later diagnostic
+    // answer must not produce a second handoff.
+    qualifiedBase({ urgency: "NONE", leadDeliveryStatus: "SENT" }),
     standingWater,
     "Is there standing water, an active leak, or sewage backup?"
   );
@@ -176,7 +178,12 @@ async function main() {
   // -------- TEST 2 — ACCESS INFORMATION --------
   const pet = "Yes, I have a dog.";
   assert(!detectCustomerAgreement(pet), "TEST2: not agreement");
-  const s2 = applyTurn(qualifiedBase(), pet, "Any access notes?");
+  const s2 = applyTurn(
+    // Access notes are a post-capture follow-up, not a new lead.
+    qualifiedBase({ leadDeliveryStatus: "SENT" }),
+    pet,
+    "Any access notes?"
+  );
   assert(s2.customerAgreed === false, "TEST2: not agreed");
   assert(!isClosureHandoffTrigger(s2), "TEST2: not closure trigger");
   assert(!shouldAttemptLeadHandoff(s2, "closure", pet), "TEST2: no email");

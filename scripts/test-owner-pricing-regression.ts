@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createBusinessProfile } from '../src/lib/businessProfile';
 import { mergeOwnerProfileUpdate } from '../src/lib/ownerProfileUpdate';
 import { buildIntentAwarePriceAnswer, PRE_CONTACT_ASK_ADDRESS, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE } from '../src/lib/salesConversation';
-import { feeOnlyPriceReply } from '../src/lib/pricingScope';
+import { feeOnlyPriceReply, scopedPricing } from '../src/lib/pricingScope';
 import { createInitialSalesState } from '../src/lib/salesState';
 
 const business = createBusinessProfile({
@@ -26,6 +26,13 @@ const price = buildIntentAwarePriceAnswer(state, business);
 assert(/total|project|overall/i.test(price), 'Visit fee must not be the entire project-price answer');
 assert(/separate|not the|only/i.test(price), 'Visit fee must be distinguished from the service total');
 assert(/waiv/i.test(price), 'Verified waiver must be preserved');
+const noisyPricing = createBusinessProfile({
+  pricingRules: 'Monthly subscription plans start at $49/month. We also have a subscription plan starting from $49 per month. We charge an $85 on-site estimation fee. The $85 fee is waived if you proceed. Installation cost varies by system size and site conditions; an exact installation quote is provided only after an official on-site visit or site assessment. Installation cost can be provided only after a personal visit. The job actual cost will be provided after a personal on-site visit and a formal estimate.',
+});
+const cleanPricing = scopedPricing(noisyPricing);
+assert.equal((cleanPricing.service.match(/\$49/g) || []).length, 1, 'Repeated monthly price should be shown once');
+assert.equal((cleanPricing.visit.match(/\$85/g) || []).length, 1, 'Repeated visit fee should be shown once');
+assert.equal((cleanPricing.visit.match(/Installation cost|actual cost/gi) || []).length, 2, 'Keep one factors statement and one assessment/quote statement');
 console.log('PASS — accumulated owner rules and visit-fee pricing scope');
 
 import { generateSalesReply } from '../src/lib/salesChat';

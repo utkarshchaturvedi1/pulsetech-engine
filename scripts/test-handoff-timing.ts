@@ -204,10 +204,10 @@ async function main() {
     dryRun: true,
   });
 
-  // -------- TEST 4 — PREFERRED TIME COMPLETES HANDOFF READINESS --------
+  // -------- TEST 4 — CORE LEAD FIELDS COMPLETE HANDOFF READINESS --------
   let s4 = qualifiedBase({ handoffReady: false });
   assert(isLeadQualified(s4), "TEST4: qualified");
-  assert(!isLeadReadyForHandoff(s4), "TEST4: not handoff ready while gathering");
+  assert(isLeadReadyForHandoff(s4), "TEST4: ready with core lead fields and need");
   assert(
     !shouldAttemptLeadHandoff(s4, "closure"),
     "TEST4: no auto-handoff before preferred time"
@@ -217,7 +217,7 @@ async function main() {
   assert(isLeadReadyForHandoff(s4), "TEST4: ready after preferred time");
   assert(
     shouldAttemptLeadHandoff(s4, "closure", "I need someone today."),
-    "TEST4: auto-handoff after name/phone/address/preferred time"
+    "TEST4: timing remains optional context"
   );
   console.log("TEST4 PASS", { ready: s4.handoffReady, urgency: s4.urgency });
 
@@ -709,10 +709,10 @@ async function main() {
         currentObjective: "ADVANCE_TO_NEXT_STEP",
       });
       const before = evaluateHandoffReadiness(prior);
-      assert(before.handoffReady === false, `TEST12: not ready before timing (${sample.profile.businessName})`);
+      assert(before.handoffReady === true, `TEST12: ready before timing (${sample.profile.businessName})`);
       assert(
-        before.missingRequiredFields.includes("preferredTiming"),
-        `TEST12: missing preferredTiming (${sample.profile.businessName})`
+        before.missingRequiredFields.length === 0,
+        `TEST12: no missing core fields (${sample.profile.businessName})`
       );
 
       const detectStarted = Date.now();
@@ -892,8 +892,8 @@ async function main() {
     assert(flow.lead.name === "Victor", "TEST13: address turn keeps Victor");
     assert(!flow.preferredTiming, "TEST13: address is not a preferred time");
     assert(
-      !shouldAttemptLeadHandoff(flow, "closure", "1500 Marilla St, Dallas TX 75201"),
-      "TEST13: no handoff before preferred time"
+      shouldAttemptLeadHandoff(flow, "closure", "1500 Marilla St, Dallas TX 75201"),
+      "TEST13: handoff after core lead fields"
     );
 
     flow = applyTurn(
@@ -903,10 +903,10 @@ async function main() {
     );
     assert(flow.appointmentIntent === true, "TEST13: estimate yes is agreement to proceed");
     assert(!flow.preferredTiming, "TEST13: estimate yes does not invent preferred time");
-    assert(flow.handoffReady === false, "TEST13: not handoff-ready without preferred time");
+    assert(flow.handoffReady === true, "TEST13: ready without preferred time");
     assert(
-      !shouldAttemptLeadHandoff(flow, "closure", "yes"),
-      "TEST13: estimate agreement is not lead completion"
+      shouldAttemptLeadHandoff(flow, "closure", "yes"),
+      "TEST13: core lead handoff does not wait for timing"
     );
     const prematureRecorded = validateSalesReply(
       "Thanks, Victor — I've recorded your request and noted tomorrow morning as your preferred time. The team will reach out using the number you provided.",
@@ -915,8 +915,8 @@ async function main() {
     );
     assert(!prematureRecorded.ok, "TEST13: recorded copy is invalid before preferred time");
     const estimateSend = await maybeSendLeadHandoff(business, flow, "closure", "yes");
-    assert(estimateSend.attempted === false, "TEST13: no alert queued on estimate yes");
-    assert(deliveries13 === 0, "TEST13: no email/SMS before preferred time");
+    assert(estimateSend.attempted === true, "TEST13: alert queued after core lead fields");
+    assert(deliveries13 === 1, "TEST13: lead alerts sent without waiting for preferred time");
     assert(flow.currentObjective === "ADVANCE_TO_NEXT_STEP", `TEST13: ask preferred time next, got ${flow.currentObjective}`);
 
     flow = applyTurn(
@@ -926,7 +926,7 @@ async function main() {
     );
     assert(flow.lead.name === "Victor", "TEST13: ok does not become a name");
     assert(!flow.preferredTiming, "TEST13: ok is not preferred time");
-    assert(flow.handoffReady === false, "TEST13: still waiting for preferred time");
+    assert(flow.handoffReady === true, "TEST13: timing is optional");
 
     const timePhrases = [
       "tomorrow morning",
@@ -1280,12 +1280,12 @@ async function main() {
     assert(!missing.preferredTiming, "TEST16: Yes does not invent preferred time");
     const missingDecision = evaluateHandoffReadiness(missing, "Yes");
     assert(
-      missingDecision.handoffReady === false &&
-        missingDecision.missingRequiredFields.includes("preferredTiming"),
-      "TEST16: missing preferred time is not ready"
+      missingDecision.handoffReady === true &&
+        missingDecision.missingRequiredFields.length === 0,
+      "TEST16: timing is optional when core fields are present"
     );
     const missingSend = await maybeSendLeadHandoff(business, missing, "closure", "Yes");
-    assert(missingSend.attempted === false, "TEST16: missing preferred time sends no handoff");
+    assert(missingSend.attempted === true, "TEST16: handoff sends without preferred time");
     const askOnce = validateSalesReply(SITE_ASSESSMENT_TEAM_ALERT_ASK, missing, business);
     assert(askOnce.ok, `TEST16: ask preferred time once, ${askOnce.reasons.join("; ")}`);
 

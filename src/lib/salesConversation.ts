@@ -416,9 +416,9 @@ export function buildTimeWithoutAgreementReply(
   const step = nextStepArticleNoun(business, tone);
   const timing = state.preferredTiming?.trim();
   if (timing) {
-    return `I can note ${timing} as a preferred time. Would you like to arrange ${step}?`;
+    return `I can't confirm availability for ${timing}. The team needs to verify the schedule before a visit can be set.`;
   }
-  return buildPostContactNextStepReply(state, business);
+  return "I can't see the team's live schedule, so I can't confirm a visit time here.";
 }
 
 export function resolveWarmPreContactReply(

@@ -245,6 +245,9 @@ export async function generateSalesReply(
   }
   // Optional owner qualification questions are not part of lead capture.
   const ownerAsk: string | null = ownerQuestionReply(salesState);
+  const ownerClarification = Boolean(
+    pending && requiredPending && prompted && replyNeedsOwnerClarification(pending, answer)
+  );
   const priceTurn = messageAsksPricingOrBilling(latestUser?.content || "") || asksVisitPrice(latestUser?.content);
   const completeLead = Boolean(
     salesState.lead.name?.trim() && salesState.lead.phone?.trim() && salesState.lead.address?.trim()
@@ -292,14 +295,18 @@ export async function generateSalesReply(
     const pricePrefix = priceTurn ? `${buildIntentAwarePriceAnswer(salesState, business, latestUser?.content)} ` : "";
     deterministicHandoffReply = `${pricePrefix}${factAnswer}${deterministicHandoffReply ? ` ${deterministicHandoffReply}` : ""}`.trim();
   }
-  if (ownerAsk && !deterministicHandoffReply) {
+  if (ownerAsk && !ownerClarification && !deterministicHandoffReply) {
     deterministicHandoffReply = ownerAsk;
   } else if (
     ownerAsk &&
+    !ownerClarification &&
     deterministicHandoffReply &&
     !deterministicHandoffReply.includes(ownerAsk)
   ) {
     deterministicHandoffReply = `${deterministicHandoffReply} ${ownerAsk}`;
+  }
+  if (ownerClarification && !priceTurn && !visitorRequestsBusinessPhone(answer)) {
+    deterministicHandoffReply = ownerQuestionClarification(pending!);
   }
 
   // An explicit request for a saved contact fact must survive model/checker

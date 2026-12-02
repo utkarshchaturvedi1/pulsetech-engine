@@ -8,6 +8,12 @@ The live question `What is your business phone number?` received generic consult
 
 Expanded live testing found a generic fallback on the first EV-charger price question despite a relevant reply on the repeated question. A local `generateSalesReply` regression reproduces one confirmed cause: the checker rejects a valid total-price explanation and a separately labelled visit fee when both share one sentence. Price scope must follow the clause containing the amount. Preserve rejection of visit amounts asserted as total project prices, including claims split across conjunctions and currency amounts containing commas. The permanent owner/pricing suite covers the first question verbatim (`yes. How much will it cost though?`), semicolon/comma/conjunction separation, and unsafe total-price claims. This rule applies across services; never introduce an EV-charger or business-specific runtime exception.
 
+## 2 December 2026 — answer-first expertise and core-field handoff
+
+A combined solar inquiry about price, project duration, and provider experience received the cost and general timing answer, but repeated the unsupported-credentials caveat and had previously added a generic license/certification checklist plus an unsupported offer to obtain a more specific quote. The reply sanitizer now removes generic credential checklists and unsupported quote-specificity offers on expertise questions, preserves the useful answer to the other parts of the turn, and collapses duplicate missing-information caveats (including curly apostrophes). A regression covers those cases.
+
+The same conversation-quality test had drifted to require appointment agreement and preferred time before lead delivery even though the canonical lead sequence already requires immediate handoff after name, customer phone, address, and need. The regression now requires the handoff at those core fields, a truthful post-delivery acknowledgment, no booking claim, and no duplicate handoff. Do not require schedule agreement or a preferred time to capture the lead.
+
 This file is the in-repo source of truth for historical PulseTech failures and mandatory regression rules. Do not weaken, skip, or replace earlier rules when adding new ones.
 
 **Provenance:** the original Word document (`PulseTech_Permanent_Regression_Control.docx`) was not found. This Markdown Guardian was reconstructed from the complete 19 Sep 2026 A–H Guardian report and later live-production failures. It is now the canonical in-repo source of truth.

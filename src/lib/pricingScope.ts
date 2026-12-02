@@ -113,7 +113,10 @@ export function scopedPricing(business: BusinessProfile): { visit: string; servi
 }
 
 export function asksVisitPrice(message?: string): boolean {
-  return VISIT_SCOPE_RE.test(message || "") && !/\b(total|overall|entire|full|project|installation|repair|replacement)\b/i.test(message || "");
+  const text = message || "";
+  if (!VISIT_SCOPE_RE.test(text)) return false;
+  const asksForPrice = /\\b(how much|price|cost|fee|charge|pay|payment|estimate|quote)\\b/i.test(text);
+  return asksForPrice && !/\\b(total|overall|entire|full|project|installation|repair|replacement)\\b/i.test(text);
 }
 
 export function separateVisitFee(business: BusinessProfile): string {

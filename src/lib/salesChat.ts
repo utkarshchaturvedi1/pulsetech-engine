@@ -304,7 +304,7 @@ export async function generateSalesReply(
   // An explicit request for a saved contact fact must survive model/checker
   // failure. Keep any pending contact or owner question on the same turn.
   if (visitorRequestsBusinessPhone(latestUser?.content) && business.phone?.trim() &&
-      !handoff.attempted && !alreadyScheduled && !deterministicHandoffReply?.includes(business.phone.trim())) {
+      !deterministicHandoffReply?.includes(business.phone.trim())) {
     deterministicHandoffReply = `You can reach us at ${business.phone.trim()}.${deterministicHandoffReply ? ` ${deterministicHandoffReply}` : ''}`;
   }
   // Unknown service pricing merits a need-specific explanation. Deterministic

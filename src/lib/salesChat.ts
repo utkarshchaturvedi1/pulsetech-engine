@@ -27,7 +27,7 @@ import { SalesState } from "./salesState";
 import { assistantPromptedOwnerQuestion, explicitOwnerAnswer, ownerQuestionClarification, ownerQuestionReply, ownerRequiredQuestions, ownerQuestionParts, replyNeedsOwnerClarification } from "./ownerQuestions";
 import { asksVisitPrice, scopedPricing, feeOnlyPriceReply } from "./pricingScope";
 import { buildIntentAwarePriceAnswer, buildPostContactPriceReply, buildPostContactNextStepReply, normalizePreContactPriceReply, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE, PRE_CONTACT_ASK_ADDRESS } from "./salesConversation";
-import { messageAsksPricingOrBilling } from "./schedulingPolicy";
+import { detectVisitPreferenceRequest, extractPreferredVisitTimeFromText, messageAsksPricingOrBilling } from "./schedulingPolicy";
 
 /**
  * Remove generic credentials advice and unsupported quote-specificity offers
@@ -89,6 +89,15 @@ export function buildGeneralDurationFallback(business: BusinessProfile): string 
   ].join(" ").toLowerCase();
   if (!/\b(?:sunrun|solar|photovoltaic|solar panels?)\b/i.test(context)) return null;
   return "Sunrun’s published guidance says the installation itself usually takes about one day. The full process—from assessment and design through permits, inspection, and utility approval—can take from a couple of weeks to three months. That is general guidance; the actual timing depends on the property and local approvals.";
+}
+
+export function buildVisitAvailabilityReply(state: SalesState, latestUserMessage: string): string | null {
+  if (!detectVisitPreferenceRequest(latestUserMessage)) return null;
+  const timing = state.preferredTiming || extractPreferredVisitTimeFromText(latestUserMessage);
+  if (timing) {
+    return `I can note ${timing} as your preferred time, but I can’t confirm live availability here. A team member will need to confirm whether a visit can be arranged.`;
+  }
+  return "I can’t confirm live visit availability here. A team member will need to confirm the schedule.";
 }
 
 export function removeRepeatedPendingLeadAsk(
@@ -394,6 +403,37 @@ export async function generateSalesReply(
     : enrichPrice
       ? [fallbackPrice, ownerAsk].filter(Boolean).join(" ")
       : deterministicHandoffReply || fallbackPrice;
+
+  // Appointment availability is never inferred from a language model. Give a
+  // truthful availability boundary, retain any stated timing, and keep lead capture moving.
+  const availabilityQuestion = !priceTurn
+    ? buildVisitAvailabilityReply(salesState, latestUser?.content || "")
+    : null;
+  if (availabilityQuestion && !handoff.attempted) {
+    const followUp = !salesState.leadCapturePaused ? nextMissingLeadQuestion : null;
+    const reply = removeRepeatedPendingLeadAsk(
+      [availabilityQuestion, followUp].filter(Boolean).join(" "),
+      messages,
+      salesState
+    );
+    console.log("[chatTiming]", {
+      conversationId: salesState.conversationId || "(none)",
+      leadDetectionMs,
+      handoffMs,
+      openaiMs: 0,
+      supabaseMs: 0,
+      totalMs: Date.now() - started,
+      handoffAttempted: handoff.attempted,
+      handoffStatus: handoff.status,
+      ...decisionLog,
+      ...transport,
+    });
+    return {
+      reply,
+      salesState,
+      leadDelivery: handoff.delivery,
+    };
+  }
 
   // For an incomplete lead, the verified price facts and the next contact
   // question are already deterministic. Avoid a slow model round-trip here.

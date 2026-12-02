@@ -69,6 +69,11 @@ export function deduplicatePricingText(text: string): string {
     }
 
     const oldSentence = kept[existingIndex];
+    if (category.startsWith("visit-fee:") && /\\bwaiv/i.test(sentence) && !/\\bwaiv/i.test(oldSentence)) {
+      const feeClause = sentence.match(/\\bfee\\b([^.!?]*[.!?]?)/i)?.[1]?.trim();
+      if (feeClause) kept[existingIndex] = `${oldSentence} The fee ${feeClause}`;
+      continue;
+    }
     const oldWords = pricingCopyWords(oldSentence);
     const newWords = pricingCopyWords(sentence);
     const shared = [...newWords].filter((word) => oldWords.has(word)).length;

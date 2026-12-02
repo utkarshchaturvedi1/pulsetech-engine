@@ -2982,6 +2982,12 @@ function testUnsupportedExpertiseBoilerplateIsRemoved() {
     `relevant answer about another part of the query must remain, got ${cleaned}`);
   assert(/verified details about this business's experience or credentials/i.test(cleaned),
     `reply must plainly state when provider facts are unavailable, got ${cleaned}`);
+  const duplicateCaveat = sanitizeUnsupportedExpertiseBoilerplate(
+    "I don't have verified details about this business's experience or credentials. Experience: I don’t have verified details about Sunrun’s credentials or awards.",
+    "What credentials and experience does Sunrun have?"
+  );
+  assert((duplicateCaveat.match(/verified details/gi) || []).length === 1,
+    `repeat caveats must be collapsed to one, got ${duplicateCaveat}`);
 }
 
 function testVerifiedPricingNeverLeaksFieldServiceJargon() {

@@ -1,7 +1,7 @@
 import type { BusinessProfile } from "../types/business";
 import { verifiedPricingRulesText } from "./businessProfile";
 
-export const VISIT_SCOPE_RE = /\b(visit(?:ing)?|diagnostic|diagnosis|call[- ]?out|dispatch|inspection|assessment)\b/i;
+export const VISIT_SCOPE_RE = /\b(visit(?:ing)?|diagnostic|diagnosis|call[- ]?out|dispatch|inspection|assessment|estimate|estimation)\b/i;
 
 
 const PRICE_COPY_STOP_WORDS = new Set([

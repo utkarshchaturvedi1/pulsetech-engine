@@ -252,7 +252,7 @@ export async function generateSalesReply(
   // A failed or unavailable alert must never replace an answer to the customer's
   // question. Keep the truthful price explanation first and report a new failure
   // afterward only once.
-  if (priceTurn && completeLead && (handoff.attempted || (decision.handoffReady && !alreadyScheduled))) {
+  if (priceTurn && completeLead && (handoff.attempted || (decision.handoffReady && !alreadyScheduled) || Boolean(ownerAsk))) {
     const priceReply = buildPostContactPriceReply(salesState, business, latestUser?.content);
     if (priceReply) {
       const firstFailureNotice =

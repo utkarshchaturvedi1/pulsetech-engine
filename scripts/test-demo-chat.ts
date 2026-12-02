@@ -49,7 +49,7 @@ import {
   maybeSendLeadHandoff,
   setLeadHandoffTestDelivery,
 } from "../src/lib/leadHandoff";
-import { assistantAskedForName, buildVisitAvailabilityReply, generateSalesReply, sanitizeUnsupportedExpertiseBoilerplate } from "../src/lib/salesChat";
+import { assistantAskedForName, buildVisitAvailabilityReply, generateSalesReply, removeRepeatedPendingLeadAsk, sanitizeUnsupportedExpertiseBoilerplate } from "../src/lib/salesChat";
 import { asksVisitPrice } from "../src/lib/pricingScope";
 import {
   commitSharedProfile,
@@ -4369,6 +4369,34 @@ function testVisitAvailabilityDoesNotPromiseOrReprice() {
     asksVisitPrice("How much is the site visit fee?"),
     "an explicit visit-fee question must still use the visit-price path"
   );
+  assert(
+    messageAsksPricingOrBilling("I want solar at home. What will it cost?"),
+    "natural-language total-cost questions must be recognized as pricing"
+  );
+  assert(
+    messageAsksPricingOrBilling("What will the installation cost?"),
+    "installation cost phrasing must be recognized as pricing"
+  );
+
+  const pendingName = createInitialSalesState();
+  const repeatedGreeting = removeRepeatedPendingLeadAsk(
+    "That sounds like a great project. We'd be happy to help. What's your first name?",
+    [
+      { role: "assistant", content: "That sounds like a great project. What's your first name?" },
+      { role: "user", content: "What will it cost?" },
+    ],
+    pendingName
+  );
+  assert(
+    !/that sounds like a great project|what(?:'s| is) your first name/i.test(repeatedGreeting),
+    "a repeated name prompt must not reintroduce the canned greeting"
+  );
+  assert(
+    /share your name/i.test(repeatedGreeting),
+    "when a prompt must resume, give the customer a clear next step"
+  );
+
+
   assert(
     !asksVisitPrice("How much will solar installation cost?"),
     "installation pricing must not be mistaken for a site-visit fee question"

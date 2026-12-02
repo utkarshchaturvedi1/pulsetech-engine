@@ -21,6 +21,7 @@ const updated = mergeOwnerProfileUpdate(business, {
 assert(updated.leadQuestions.includes(business.leadQuestions[0]), 'Adding a question must retain previous owner questions');
 assert(updated.systemPrompt.includes(business.systemPrompt), 'Adding a rule must retain previous owner rules');
 const pendingPhoneState = createInitialSalesState();
+pendingPhoneState.lead.name = 'Casey';
 const timeReplyWithRepeatedPhone = 'A typical installation takes 1–3 days. What\'s the best phone number to reach you?';
 const phonePromptHistory = [{ role: 'assistant' as const, content: 'What\'s the best phone number to reach you?' }];
 assert.equal(removeRepeatedPendingLeadAsk(timeReplyWithRepeatedPhone, phonePromptHistory, pendingPhoneState), 'A typical installation takes 1–3 days.');

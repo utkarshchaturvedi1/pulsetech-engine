@@ -2871,8 +2871,8 @@ async function testProfileAwareSalesConversationQuality() {
         `${sample.label}: generic consultation template must fail after bare address`
       );
       assert(
-        !shouldAttemptLeadHandoff(afterAddressState, "closure", addressOnly),
-        `${sample.label}: completing contacts must not hand off`
+        shouldAttemptLeadHandoff(afterAddressState, "closure", addressOnly),
+        `${sample.label}: complete core lead fields should hand off immediately`
       );
       assert(
         isWebsiteLeadCaptureReady(afterAddressState),

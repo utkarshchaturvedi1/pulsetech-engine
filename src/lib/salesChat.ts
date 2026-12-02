@@ -391,7 +391,6 @@ ${extra}`
   }
   if (priceTurn && feeOnlyPriceReply(reply, business, latestUser?.content)) reply = safePriceFallback;
   if (ownerAsk && !reply.includes(ownerAsk)) reply = safePriceFallback;
-  reply = sanitizeUnsupportedExpertiseBoilerplate(reply, latestUser?.content || "");
   const openaiMs = Date.now() - openaiStarted;
 
   const leadContactComplete = Boolean(
@@ -409,6 +408,8 @@ ${extra}`
   ) {
     reply = normalizePreContactPriceReply(reply, messages, salesState, business);
   }
+
+  reply = sanitizeUnsupportedExpertiseBoilerplate(reply, latestUser?.content || "");
 
   salesState = recordSiteVisitFeeMention(salesState, reply);
 

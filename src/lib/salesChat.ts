@@ -42,16 +42,25 @@ export function sanitizeUnsupportedExpertiseBoilerplate(
   if (!asksExpertise) return reply;
 
   const sentences = reply.match(/[^.!?]+[.!?]?/g) || [reply];
+  let keptMissingCredentialCaveat = false;
   const filtered = sentences.filter((sentence) => {
     const genericAdvice = /\b(?:when comparing|to look for|look for|check for|ask about|make sure|verify that|you should ask)\b/i.test(sentence);
     const credentials = /\b(?:license|certif|credential|insurance|warrant|reference|rating|NABCEP|experience|qualification)\w*\b/i.test(sentence);
     const unsupportedOffer = /\b(?:get|provide|share)\b.{0,60}\bmore specific\b/i.test(sentence);
-    return !(genericAdvice && credentials) && !unsupportedOffer;
+    if (genericAdvice && credentials) return false;
+    if (unsupportedOffer) return false;
+    const missingCredentialCaveat =
+      /\b(?:don['’]t|do not|no|not have|haven't)\b.{0,60}\b(?:verified|reliable|specific)\b.{0,60}\b(?:experience|credential|qualification)\w*\b/i.test(sentence);
+    if (missingCredentialCaveat) {
+      if (keptMissingCredentialCaveat) return false;
+      keptMissingCredentialCaveat = true;
+    }
+    return true;
   });
 
   const cleaned = filtered.join("").replace(/\s{2,}/g, " ").trim();
   if (cleaned === reply.trim()) return reply;
-  if (/\b(?:don't|do not|no|not have|haven't)\b.{0,60}\b(?:verified|reliable|specific)\b/i.test(cleaned)) {
+  if (/\b(?:don['’]t|do not|no|not have|haven't)\b.{0,60}\b(?:verified|reliable|specific)\b/i.test(cleaned)) {
     return cleaned;
   }
   return `I don't have verified details about this business's experience or credentials to share. ${cleaned}`.trim();

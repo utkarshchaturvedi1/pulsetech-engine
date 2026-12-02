@@ -77,7 +77,10 @@ export function assistantAskedForName(
 function getOpenAI() {
   return new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
-    timeout: 20000,
+    // Avoid spending multiple request windows retrying a slow generation.
+    // Deterministic fallbacks keep the chat moving if the model is unavailable.
+    timeout: 12000,
+    maxRetries: 0,
   });
 }
 
@@ -336,6 +339,33 @@ export async function generateSalesReply(
     : enrichPrice
       ? [fallbackPrice, ownerAsk].filter(Boolean).join(" ")
       : deterministicHandoffReply || fallbackPrice;
+
+  // For an incomplete lead, the verified price facts and the next contact
+  // question are already deterministic. Avoid a slow model round-trip here.
+  if (priceTurn && !completeLead && !salesState.leadCapturePaused && !ownerClarification) {
+    const reply = sanitizeUnsupportedExpertiseBoilerplate(
+      normalizePreContactPriceReply(preContactPriceFallback, messages, salesState, business),
+      latestUser?.content || ""
+    );
+    salesState = recordSiteVisitFeeMention(salesState, reply);
+    console.log("[chatTiming]", {
+      conversationId: salesState.conversationId || "(none)",
+      leadDetectionMs,
+      handoffMs,
+      openaiMs: 0,
+      supabaseMs: 0,
+      totalMs: Date.now() - started,
+      handoffAttempted: handoff.attempted,
+      handoffStatus: handoff.status,
+      ...decisionLog,
+      ...transport,
+    });
+    return {
+      reply,
+      salesState,
+      leadDelivery: handoff.delivery,
+    };
+  }
   if (deterministicHandoffReply) {
     console.log("[chatTiming]", {
       conversationId: salesState.conversationId || "(none)",

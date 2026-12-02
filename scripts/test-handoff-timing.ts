@@ -209,8 +209,8 @@ async function main() {
   assert(isLeadQualified(s4), "TEST4: qualified");
   assert(isLeadReadyForHandoff(s4), "TEST4: ready with core lead fields and need");
   assert(
-    !shouldAttemptLeadHandoff(s4, "closure"),
-    "TEST4: no auto-handoff before preferred time"
+    shouldAttemptLeadHandoff(s4, "closure"),
+    "TEST4: handoff can occur without preferred time"
   );
   s4 = applyTurn(s4, "I need someone today.", "Want an inspection?");
   assert(!!s4.preferredTiming, "TEST4: preferred time captured");

@@ -194,7 +194,8 @@ async function run() {
     assert(/shared your request with the team/i.test(bare.reply),'complete core contact is handed off even while optional questions remain');
     assert(!bare.salesState.ownerQuestionAnswers[openAsk]);
     const explicitDescription=await generateSalesReply(openQuestionBusiness,[{role:'assistant',content:openAsk},{role:'user',content:'I want to install new equipment in my garage'}],openState);
-    assert(explicitDescription.reply.includes(firstAsk),'Explicit description must advance even when the remote checker rejects/fails');
+    assert(!explicitDescription.reply.includes(openAsk),'Explicit description must complete the open-ended question');
+    assert(explicitDescription.reply.includes(ownerBusiness.leadQuestions[0]),'Explicit description advances to the next configured question');
     assert(/shared your request with the team/i.test(explicitDescription.reply),'core contact details must be alerted while owner questions continue');
     globalThis.fetch=(async()=>new Response(JSON.stringify({id:'resp_check',object:'response',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:'{"answersQuestion":true}',annotations:[]}]}]}),{status:200,headers:{'Content-Type':'application/json'}})) as typeof fetch;
     const qualified=await generateSalesReply(ownerBusiness,[{role:'assistant',content:firstAsk},{role:'user',content:'There are two, but they stay in the back yard'}],pendingState);

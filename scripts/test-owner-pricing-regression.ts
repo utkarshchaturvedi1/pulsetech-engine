@@ -364,7 +364,7 @@ async function run() {
     assert((emergencyFollowUp.state.lead.phone || "").replace(/\D/g, "").includes("5125550198"));
     assert(/400 Main St/i.test(emergencyFollowUp.state.lead.address || ""));
     assert.equal(emergencyFollowUp.state.leadDeliveryStatus, "SENT");
-    assert(!evaluateHandoffReadiness(emergencyFollowUp.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyFollowUp.state, 'inactivity'), 'already-sent lead must not be handed off again');
     if (emergencyRecorded) assert(emergencyFollowUp.reply.includes(dogsQuestion));
 
     const checkerFalse = (async () => new Response(JSON.stringify({ id: 'resp_check', object: 'response', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"answersQuestion":false}', annotations: [] }] }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
@@ -383,7 +383,7 @@ async function run() {
     assert((emergencyChecked.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(emergencyChecked.state.lead.address || ''));
     assert.equal(emergencyChecked.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(emergencyChecked.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyChecked.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const emergencyUncertain = await walk(emergencyBusiness, [
       sinkOpening,
       'Alex',
@@ -398,7 +398,7 @@ async function run() {
     assert((emergencyUncertain.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(emergencyUncertain.state.lead.address || ''));
     assert.equal(emergencyUncertain.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(emergencyUncertain.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyUncertain.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     process.env.OPENAI_API_KEY = 'test-only';
     const pair1Question = 'Is this an emergency that needs immediate attention, or can we schedule a convenient time for a service visit?';
@@ -426,7 +426,7 @@ async function run() {
     assert((pair1.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(pair1.state.lead.address || ''));
     assert.equal(pair1.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(pair1.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(pair1.state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert.equal(pair1.state.ownerQuestionAnswers[dogsQuestion], undefined);
     assert.equal(pair1.state.ownerQuestionAnswers[pair1Question], undefined, 'ambiguous yes must not select an either/or alternative by phrase length');
     assert.equal(pair1.reply, ownerQuestionClarification(pair1Question));
@@ -444,7 +444,7 @@ async function run() {
     assert((ambiguousYes.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(ambiguousYes.state.lead.address || ''));
     assert.equal(ambiguousYes.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(ambiguousYes.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(ambiguousYes.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const pair2Question = 'Do you have dogs at the property?';
     const pair2Customer = 'No. Is your property insured?';
@@ -478,7 +478,7 @@ async function run() {
     assert((pair2.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(pair2.state.lead.address || ''));
     assert.equal(pair2.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(pair2.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(pair2.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const insuredBusiness = createBusinessProfile({
       ...pair2Business,
       website: 'https://pair2-insured.test',
@@ -495,7 +495,7 @@ async function run() {
     assert(/liability insurance/i.test(pair2Insured.reply), `insurance facts must be used, got ${pair2Insured.reply}`);
     assert(!/don'?t have information/i.test(pair2Insured.reply));
     assert.equal(pair2Insured.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(pair2Insured.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(pair2Insured.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const shortFaqQuestion = 'Do you have insurance?';
     const shortFaqBusiness = createBusinessProfile({
       ...pair2Business,
@@ -519,7 +519,7 @@ async function run() {
     assert((shortFaq.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(shortFaq.state.lead.address || ''));
     assert.equal(shortFaq.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(shortFaq.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(shortFaq.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const negativeBusiness = createBusinessProfile({
       ...pair2Business,
@@ -543,7 +543,7 @@ async function run() {
       assert((negative.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
       assert(/400 Main St/i.test(negative.state.lead.address || ''));
       assert.equal(negative.state.leadDeliveryStatus, 'SENT');
-      assert(!evaluateHandoffReadiness(negative.state).handoffReady);
+      assert(!shouldAttemptLeadHandoff(negative.state, 'inactivity'), 'already-sent lead must not be handed off again');
     }
 
     const sharedKeyword = await walk(pair2Business, [
@@ -558,7 +558,7 @@ async function run() {
     assert(/don'?t have information/i.test(sharedKeyword.reply), `an unmatched complete question must stay uncertain, got ${sharedKeyword.reply}`);
     assert(sharedKeyword.reply.includes(parkingQuestion));
     assert.equal(sharedKeyword.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(sharedKeyword.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(sharedKeyword.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const partialInsurance = await walk(insuredBusiness, [
       sinkOpening,
       'Alex',
@@ -571,7 +571,7 @@ async function run() {
     assert(/don'?t have information/i.test(partialInsurance.reply));
     assert(partialInsurance.reply.includes(parkingQuestion));
     assert.equal(partialInsurance.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(partialInsurance.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(partialInsurance.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     process.env.OPENAI_API_KEY = 'test-only';
     const emergencyCompound = await walk(emergencyBusiness, [
@@ -588,7 +588,7 @@ async function run() {
     assert((emergencyCompound.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(emergencyCompound.state.lead.address || ''));
     assert.equal(emergencyCompound.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(emergencyCompound.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyCompound.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const outOfRange = await walk(sinkBusiness, [
       sinkOpening,
@@ -604,7 +604,7 @@ async function run() {
     assert((outOfRange.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(outOfRange.state.lead.address || ''));
     assert.equal(outOfRange.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(outOfRange.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(outOfRange.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const scheduleQuestion = 'Do you need emergency service today or scheduled service tomorrow?';
     const scheduleBusiness = createBusinessProfile({
@@ -627,7 +627,7 @@ async function run() {
     assert((schedule.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(schedule.state.lead.address || ''));
     assert.equal(schedule.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(schedule.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(schedule.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const scheduleOrdinal = await walk(scheduleBusiness, [
       sinkOpening,
       'Alex',
@@ -654,7 +654,7 @@ async function run() {
     assert((optionQuestion.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(optionQuestion.state.lead.address || ''));
     assert.equal(optionQuestion.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(optionQuestion.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(optionQuestion.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const optionUncertain = await walk(sinkBusiness, [
       sinkOpening,
@@ -670,7 +670,7 @@ async function run() {
     assert((optionUncertain.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(optionUncertain.state.lead.address || ''));
     assert.equal(optionUncertain.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(optionUncertain.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(optionUncertain.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const compound = await walk(sinkBusiness, [
       sinkOpening,
@@ -752,7 +752,7 @@ async function run() {
     assert.equal(charger.steps[4].reply, dogsQuestion, `answered description must advance, got ${charger.steps[4].reply}`);
     assert(!charger.steps[4].reply.includes(descriptionQuestion));
     assert.equal(charger.steps[4].state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(charger.steps[4].state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(charger.steps[4].state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert.equal(chargerBusiness.pricingRules, business.pricingRules);
     const chargerPrice = buildIntentAwarePriceAnswer(charger.state, chargerBusiness, 'What is the overall cost?');
     assert(chargerPrice.includes('$20') && /not the total/.test(chargerPrice));
@@ -806,7 +806,7 @@ async function run() {
     assert((dogSecurity.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(dogSecurity.state.lead.address || ''));
     assert.equal(dogSecurity.state.leadDeliveryStatus, 'SENT', 'lead should be alerted once required owner details are complete without waiting for a visit time');
-    assert(!evaluateHandoffReadiness(dogSecurity.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(dogSecurity.state, 'inactivity'), 'already-sent lead must not be handed off again');
     for (const key of ['website', 'businessName', 'tagline', 'phone', 'email', 'address', 'logo', 'services', 'serviceAreas', 'businessHours', 'faqs'] as const) {
       assert.deepEqual(correctedWebsiteFact[key], websiteProfile[key], `conversation must preserve website field ${key}`);
     }
@@ -887,7 +887,7 @@ async function run() {
     assert((reportedAnswer.state.lead.phone || '').replace(/\D/g, '').includes('2145550101'));
     assert(/1500 Marilla St/i.test(reportedAnswer.state.lead.address || ''));
     assert.equal(reportedAnswer.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(reportedAnswer.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(reportedAnswer.state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert(reportedProfile.pricingRules?.includes('Visiting charge is $20'));
     assert(/waiv/i.test(reportedProfile.pricingRules || ''));
     assert(reportedProfile.systemPrompt.includes('protective covers are used'));
@@ -1056,7 +1056,7 @@ async function run() {
       assert((autreyWalk.state.lead.phone || '').replace(/\D/g, '').includes('2145550101'));
       assert(/1500 Marilla St/i.test(autreyWalk.state.lead.address || ''));
       assert.equal(autreyWalk.state.leadDeliveryStatus, 'SENT');
-      assert(!evaluateHandoffReadiness(dogPartial.state).handoffReady);
+      assert(!shouldAttemptLeadHandoff(dogPartial.state, 'inactivity'), 'already-sent lead must not be handed off again');
       await commitSharedProfile(autreyPersistedId, migrated);
       const autreyAgain = await loadSharedProfile(autreyPersistedId);
       assert.deepEqual(autreyAgain?.profile.ownerLeadQuestions, reviewedOwnerConfiguration.ownerLeadQuestions);

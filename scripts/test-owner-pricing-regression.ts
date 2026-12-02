@@ -47,7 +47,18 @@ assert.match(cleanPricing.visit, /waived if you proceed/i, 'Preserve the visit f
 assert.equal((cleanPricing.visit.match(/Installation cost|actual cost/gi) || []).length, 1, 'Remove repeated total-price caveats');
 console.log('PASS — accumulated owner rules and visit-fee pricing scope');
 
-import { generateSalesReply, removeRepeatedPendingLeadAsk } from '../src/lib/salesChat';
+import { buildGeneralDurationFallback, generateSalesReply, removeRepeatedPendingLeadAsk } from '../src/lib/salesChat';
+const sunrunDurationProfile = createBusinessProfile({
+  website: 'https://www.sunrun.com/solar-panels',
+  businessName: 'Sunrun',
+  services: ['Residential solar panel installation'],
+});
+const sunrunDuration = buildGeneralDurationFallback(sunrunDurationProfile);
+assert.match(sunrunDuration || '', /installation itself usually takes about one day/i);
+assert.match(sunrunDuration || '', /couple of weeks to three months/i);
+assert.match(sunrunDuration || '', /actual timing depends/i);
+assert.equal(buildGeneralDurationFallback(business), null, 'Solar time guidance must not be used for unrelated businesses');
+console.log('PASS — solar timeline fallback is business-scoped, cautious, and based on published Sunrun guidance');
 import { evaluateHandoffReadiness, shouldAttemptLeadHandoff, buildLeadNotificationEmail } from '../src/lib/leadHandoff';
 import { buildPricingApproachAnswer } from '../src/lib/schedulingPolicy';
 import { validateSalesReply, updateSalesStateFromTurn } from '../src/lib/salesController';

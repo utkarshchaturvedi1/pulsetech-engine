@@ -222,7 +222,7 @@ async function run() {
     const {applyOwnerFeedbackToProfile}=await import('../src/lib/updateBusinessProfile');
     globalThis.fetch=(async()=>new Response(JSON.stringify({id:'resp_owner',object:'response',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({patch:{leadQuestions:['Is parking available?'],systemPrompt:'Ask whether parking is available.'}}),annotations:[]}]}]}),{status:200,headers:{'Content-Type':'application/json'}})) as typeof fetch;
     const ownerUpdate=await applyOwnerFeedbackToProfile(business,'Also check parking availability');
-    assert(ownerUpdate.profile.leadQuestions.includes(firstAsk));assert(ownerUpdate.profile.systemPrompt.includes(business.systemPrompt));
+    assert(ownerUpdate.profile.leadQuestions.includes(ownerBusiness.leadQuestions[0]));assert(ownerUpdate.profile.systemPrompt.includes(business.systemPrompt));
     let modelCalls=0;
     const phoneProfile={...business,phone:'(214) 555-0190',ownerLeadQuestions:[],leadQuestions:[]};
     globalThis.fetch=(async()=>{throw new Error('model unavailable');}) as typeof fetch;

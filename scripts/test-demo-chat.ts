@@ -49,7 +49,7 @@ import {
   maybeSendLeadHandoff,
   setLeadHandoffTestDelivery,
 } from "../src/lib/leadHandoff";
-import { assistantAskedForName, generateSalesReply, sanitizeUnsupportedExpertiseBoilerplate } from "../src/lib/salesChat";
+import { assistantAskedForName, buildVisitAvailabilityReply, generateSalesReply, sanitizeUnsupportedExpertiseBoilerplate } from "../src/lib/salesChat";
 import {
   commitSharedProfile,
   loadSharedProfile,
@@ -4359,7 +4359,32 @@ function testCrossBusinessBallparkFollowUp() {
     "PASS — ballpark, rough-cost, and approximate-price follow-ups across 7 business verticals; pending contact fields survive solar price interruptions"
   );
 }
+function testVisitAvailabilityDoesNotPromiseOrReprice() {
+  const state = createInitialSalesState();
+  state.preferredTiming = "tomorrow";
+  const reply = buildVisitAvailabilityReply(state, "Can someone visit tomorrow?");
+  assert(!!reply, "availability request must have a deterministic answer");
+  assert(
+    /tomorrow/i.test(reply) && /can’t confirm live availability/i.test(reply),
+    "availability response should retain the requested day without promising a visit"
+  );
+  assert(
+    !/\$\s?\d|price|installation cost/i.test(reply),
+    "availability response must not repeat pricing"
+  );
+
+  const noDateReply = buildVisitAvailabilityReply(
+    createInitialSalesState(),
+    "When can you visit?"
+  );
+  assert(
+    !!noDateReply && /can’t confirm live visit availability/i.test(noDateReply),
+    "open-ended availability request must state that the business must confirm"
+  );
+}
+
 async function main() {
+  testVisitAvailabilityDoesNotPromiseOrReprice();
   testLayoutConstraints();
   testTexasSolarLogo();
   testVisitPreferenceNoDuplicateAddress();

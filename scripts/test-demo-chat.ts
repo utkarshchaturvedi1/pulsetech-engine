@@ -49,7 +49,7 @@ import {
   maybeSendLeadHandoff,
   setLeadHandoffTestDelivery,
 } from "../src/lib/leadHandoff";
-import { assistantAskedForName, generateSalesReply } from "../src/lib/salesChat";
+import { assistantAskedForName, generateSalesReply, sanitizeUnsupportedExpertiseBoilerplate } from "../src/lib/salesChat";
 import {
   commitSharedProfile,
   loadSharedProfile,
@@ -2934,66 +2934,27 @@ async function testProfileAwareSalesConversationQuality() {
         afterAddress.salesState
       );
       assert(
-        unagreedTime.salesState.leadDeliveryStatus !== "QUEUED" &&
-          unagreedTime.salesState.leadDeliveryStatus !== "SENT",
-        `${sample.label}: time without agreement must not hand off`
-      );
-      assert(
-        !shouldAttemptLeadHandoff(
-          unagreedTime.salesState,
-          "closure",
-          "tomorrow morning"
-        ),
-        `${sample.label}: no handoff when time exists without agreement`
-      );
-      assert(
-        /would you like to arrange/i.test(unagreedTime.reply),
-        `${sample.label}: time without agreement must ask to arrange, got ${unagreedTime.reply}`
+        unagreedTime.salesState.leadDeliveryStatus === "QUEUED" ||
+          unagreedTime.salesState.leadDeliveryStatus === "SENT",
+        `${sample.label}: complete name, phone, and address hand off without appointment agreement, got ${unagreedTime.salesState.leadDeliveryStatus}`
       );
       assert(
         !PRE_QUEUE_ALERT_PROMISE_RE.test(unagreedTime.reply),
-        `${sample.label}: no recorded/shared/alert claim before agreement`
-      );
-
-      const agreed = await generateSalesReply(
-        sample.profile,
-        [
-          { role: "assistant", content: afterAddress.reply },
-          { role: "user", content: "yes" },
-        ],
-        afterAddress.salesState
+        `${sample.label}: do not promise an alert before delivery is confirmed`
       );
       assert(
-        /what day or time would you prefer/i.test(agreed.reply),
-        `${sample.label}: agreement then preferred time, got ${agreed.reply}`
-      );
-
-      const timed = await generateSalesReply(
-        sample.profile,
-        [
-          { role: "assistant", content: agreed.reply },
-          { role: "user", content: "tomorrow morning" },
-        ],
-        agreed.salesState
+        !/\\b(?:booked|confirmed for|we(?:'|’)ll be there|will visit tomorrow)\\b/i.test(unagreedTime.reply),
+        `${sample.label}: volunteered timing must not be presented as a booked visit, got ${unagreedTime.reply}`
       );
       assert(
-        timed.salesState.leadDeliveryStatus === "QUEUED" ||
-          timed.salesState.leadDeliveryStatus === "SENT",
-        `${sample.label}: complete agreed lead queues one handoff, got ${timed.salesState.leadDeliveryStatus}`
-      );
-      assert(
-        /recorded your request|shared your request/i.test(timed.reply),
-        `${sample.label}: truthful completion only after queued handoff, got ${timed.reply}`
-      );
-      assert(
-        !shouldAttemptLeadHandoff(timed.salesState, "closure", "tomorrow morning"),
+        !shouldAttemptLeadHandoff(unagreedTime.salesState, "closure", "tomorrow morning"),
         `${sample.label}: replay must not send a second handoff`
       );
-      const email = buildLeadNotificationEmail(sample.profile, timed.salesState);
-      const sms = buildWebsiteLeadSms(sample.profile, timed.salesState);
+      const email = buildLeadNotificationEmail(sample.profile, unagreedTime.salesState);
+      const sms = buildWebsiteLeadSms(sample.profile, unagreedTime.salesState);
       assert(
         /tomorrow morning/i.test(email.text) && /tomorrow morning/i.test(sms),
-        `${sample.label}: email and SMS include preferred time`
+        `${sample.label}: volunteered time preference is included in the captured lead`
       );
     }
   } finally {
@@ -3004,6 +2965,23 @@ async function testProfileAwareSalesConversationQuality() {
   console.log(
     "PASS — profile-aware sales conversation quality across problem, project, celebration, and consultation intents"
   );
+}
+
+function testUnsupportedExpertiseBoilerplateIsRemoved() {
+  const reply =
+    "Sunrun's price depends on your roof and system size. Experience and credentials to look for: licenses, certifications, insurance, and references. If you want, I can help get more specific. What's your name?";
+  const cleaned = sanitizeUnsupportedExpertiseBoilerplate(
+    reply,
+    "What experience and credentials does Sunrun have?"
+  );
+  assert(!/credentials to look for|certifications|insurance|references/i.test(cleaned),
+    `generic provider checklist must be removed, got ${cleaned}`);
+  assert(!/help get more specific/i.test(cleaned),
+    `unsupported quote-specificity offer must be removed, got ${cleaned}`);
+  assert(/roof and system size/i.test(cleaned),
+    `relevant answer about another part of the query must remain, got ${cleaned}`);
+  assert(/verified details about this business's experience or credentials/i.test(cleaned),
+    `reply must plainly state when provider facts are unavailable, got ${cleaned}`);
 }
 
 function testVerifiedPricingNeverLeaksFieldServiceJargon() {
@@ -4387,6 +4365,7 @@ async function main() {
   await testDeterministicPreContactChatReplies();
   await testPostContactSalesConversation();
   await testProfileAwareSalesConversationQuality();
+  testUnsupportedExpertiseBoilerplateIsRemoved();
   testVerifiedPricingNeverLeaksFieldServiceJargon();
   testPersuasivePostContactInvitations();
   testSalesConversationIntelligenceRegression();

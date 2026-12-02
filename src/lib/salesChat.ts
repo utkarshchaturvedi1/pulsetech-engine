@@ -75,6 +75,22 @@ function replyIncludesDuration(reply: string): boolean {
   return /\b(?:\d+(?:\s*[-–]\s*\d+)?|a few|few|several|multiple|one|two|three|four|five|six|seven|eight|nine|ten|couple of)\s*(?:hours?|days?|weeks?|months?)\b/i.test(reply);
 }
 
+/**
+ * Use a cautious fallback grounded in the demo business's published guidance.
+ * Never apply a solar estimate to an unrelated business.
+ */
+export function buildGeneralDurationFallback(business: BusinessProfile): string | null {
+  const context = [
+    business.businessName,
+    business.website,
+    business.tagline,
+    ...business.services,
+    ...business.faqs.flatMap((faq) => [faq.question, faq.answer]),
+  ].join(" ").toLowerCase();
+  if (!/\b(?:sunrun|solar|photovoltaic|solar panels?)\b/i.test(context)) return null;
+  return "Sunrun’s published guidance says the installation itself usually takes about one day. The full process—from assessment and design through permits, inspection, and utility approval—can take from a couple of weeks to three months. That is general guidance; the actual timing depends on the property and local approvals.";
+}
+
 export function removeRepeatedPendingLeadAsk(
   reply: string,
   messages: SalesChatMessage[],
@@ -515,7 +531,8 @@ ${extra}`
       latestUser?.content
     );
     reply = durationMissing()
-      ? "I do not have a verified duration for this specific job. Timing depends on the work scope, site conditions, materials, and any required approvals."
+      ? buildGeneralDurationFallback(business) ||
+        "I do not have a verified duration for this specific job. Timing depends on the work scope, site conditions, materials, and any required approvals."
       : fallback || (priceTurn ? safePriceFallback : ownerAsk || buildPostContactNextStepReply(salesState, business));
   }
   if (priceTurn && feeOnlyPriceReply(reply, business, latestUser?.content)) reply = safePriceFallback;

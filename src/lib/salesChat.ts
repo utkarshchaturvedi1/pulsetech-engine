@@ -88,9 +88,9 @@ export function removeRepeatedPendingLeadAsk(
   );
   if (!field) return reply;
   const patterns: Record<"name" | "phone" | "address", RegExp> = {
-    name: /\\b(?:what(?:['’]s| is) your (?:first )?name|may i (?:have|get|ask) your (?:first )?name|what should i call you)\\b/i,
-    phone: /\\b(?:best (?:phone )?number|phone number|reach you|call you)\\b/i,
-    address: /\\b(?:service address|what(?:['’]s| is) (?:the |your )?address|property address)\\b/i,
+    name: /\b(?:what(?:['’]s| is) your (?:first )?name|may i (?:have|get|ask) your (?:first )?name|what should i call you)\b/i,
+    phone: /\b(?:best (?:phone )?number|phone number|reach you|call you)\b/i,
+    address: /\b(?:service address|what(?:['’]s| is) (?:the |your )?address|property address)\b/i,
   };
   const pattern = patterns[field];
   const alreadyAsked = messages.some(

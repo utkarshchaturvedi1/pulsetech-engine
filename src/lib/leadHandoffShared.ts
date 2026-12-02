@@ -1,5 +1,4 @@
 import { SalesState } from "./salesState";
-import { missingOwnerQuestions } from "./ownerQuestions";
 import {
   detectVisitPreferenceRequest,
   extractPreferredVisitTimeFromText,
@@ -14,7 +13,6 @@ export const HANDOFF_REQUIRED_FIELD_NAMES = [
   "name",
   "phone",
   "address",
-  "preferredTiming",
 ] as const;
 
 export type HandoffRequiredFieldName =
@@ -53,9 +51,6 @@ export function missingHandoffRequiredFields(
   if (!hasText(state.lead.name)) missing.push("name");
   if (!hasText(state.lead.phone)) missing.push("phone");
   if (!hasText(state.lead.address)) missing.push("address");
-  if (!effectivePreferredTiming(state, latestUserMessage)) {
-    missing.push("preferredTiming");
-  }
   return missing;
 }
 
@@ -97,8 +92,9 @@ export function visitorRequestedProceedOrCompleted(
 }
 
 /**
- * Central, deterministic handoff-readiness decision for every chat path.
- * Independent of service keywords, intent labels, and model wording.
+ * Central handoff decision: the confirmed service need and core contact fields
+ * are sufficient. Scheduling preferences and optional business questions do not
+ * block capturing the lead.
  */
 export function evaluateHandoffReadiness(
   state: SalesState,
@@ -114,7 +110,8 @@ export function evaluateHandoffReadiness(
   );
   return {
     handoffReady:
-      missingRequiredFields.length === 0 && proceedOrCompleted && missingOwnerQuestions(state).length === 0,
+      missingRequiredFields.length === 0 &&
+      hasConcreteNeed((state.primaryNeed || state.customerNeed || "").trim()),
     missingRequiredFields,
     visitorRequestedProceedOrCompleted: proceedOrCompleted,
   };

@@ -150,7 +150,7 @@ async function run() {
     assert(!shouldAttemptLeadHandoff(result.salesState,'capture'),'later owner answers must not send a duplicate alert');
     assert(!shouldAttemptLeadHandoff(result.salesState,'closure','Please proceed'));
     const next=synchronizeOwnerQuestions(result.salesState,{...ownerBusiness,leadQuestions:[...ownerBusiness.leadQuestions,'Is approval from the property owner needed?']});
-    assert(!evaluateHandoffReadiness({...next,leadDeliveryStatus:'NOT_SENT'}).handoffReady);
+    assert(evaluateHandoffReadiness({...next,leadDeliveryStatus:'NOT_SENT'}).handoffReady,'optional owner qualification must not block a complete core lead');
     const yesState=synchronizeOwnerQuestions(secured(),ownerBusiness);ownerQuestionReply(yesState);
     const yesAnswer=updateSalesStateFromTurn(yesState,[{role:'assistant',content:ownerBusiness.leadQuestions[0]},{role:'user',content:'Yes please'}],ownerBusiness);
     assert.equal(yesAnswer.customerAgreed,false,'Qualification yes must not count as appointment agreement');

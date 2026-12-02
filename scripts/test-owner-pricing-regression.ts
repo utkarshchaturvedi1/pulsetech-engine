@@ -266,6 +266,16 @@ async function run() {
     const failed=await generateSalesReply({...business,leadQuestions:[]},[{role:'user',content:'How much is the full project?'}],secured());
     assert(/depends/.test(failed.reply),'Model failure must still return scoped safe pricing');
     delete process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = 'test-api-key';
+    globalThis.fetch = (async () => { throw new Error('model timeout'); }) as typeof fetch;
+    const preContactPriceOutage = await generateSalesReply(
+      business,
+      [{ role: 'user', content: 'I want to install equipment at home. How much will it cost?' }],
+      createInitialSalesState()
+    );
+    assert(/total|project/i.test(preContactPriceOutage.reply), 'A model outage must still answer the unknown project-price question safely');
+    assert(preContactPriceOutage.reply.includes(PRE_CONTACT_ASK_FIRST_NAME), 'A model outage must still advance the pre-contact lead flow');
+    delete process.env.OPENAI_API_KEY;
     const checkerRejects = (async () => new Response(JSON.stringify({ id: 'resp_check', object: 'response', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"answersQuestion":true}', annotations: [] }] }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
     const checkerFails = (async () => { throw new Error('checker unavailable'); }) as typeof fetch;
 

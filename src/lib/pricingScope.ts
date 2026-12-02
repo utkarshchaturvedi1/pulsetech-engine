@@ -31,8 +31,12 @@ function priceCopyKey(sentence: string): string | null {
     return `visit-fee:${amount}`;
   }
   if (!amount && /\b(installation|project|overall|total)\b/i.test(sentence) &&
-      /\b(visit|assessment|estimate|quote|site conditions)\b/i.test(sentence)) {
-    return "project-quote-conditions";
+      /\b(varies|depends|system size|roof|materials|equipment|site conditions)\b/i.test(sentence)) {
+    return "project-price-factors";
+  }
+  if (!amount && /\b(installation|project|overall|total|job)\b/i.test(sentence) &&
+      /\b(visit|assessment|estimate|quote)\b/i.test(sentence)) {
+    return "project-quote-process";
   }
   return null;
 }
@@ -69,7 +73,7 @@ export function deduplicatePricingText(text: string): string {
     const newWords = pricingCopyWords(sentence);
     const shared = [...newWords].filter((word) => oldWords.has(word)).length;
     const overlap = shared / Math.max(1, Math.min(oldWords.size, newWords.size));
-    const canMerge = category === "project-quote-conditions" ||
+    const canMerge = category.startsWith("project-") ||
       category.startsWith("visit-fee:") ||
       (category.startsWith("recurring:") && overlap >= 0.6);
     if (!canMerge) {
@@ -77,8 +81,13 @@ export function deduplicatePricingText(text: string): string {
       continue;
     }
 
-    const oldScore = oldWords.size + (/waiv/i.test(oldSentence) ? 3 : 0);
-    const newScore = newWords.size + (/waiv/i.test(sentence) ? 3 : 0);
+    const score = (value: string, words: Set<string>) =>
+      words.size +
+      (/waiv/i.test(value) ? 3 : 0) +
+      (/official|site assessment/i.test(value) ? 3 : 0) +
+      (/exact (?:installation )?quote|formal estimate/i.test(value) ? 2 : 0);
+    const oldScore = score(oldSentence, oldWords);
+    const newScore = score(sentence, newWords);
     if (newScore > oldScore) kept[existingIndex] = sentence;
   }
 

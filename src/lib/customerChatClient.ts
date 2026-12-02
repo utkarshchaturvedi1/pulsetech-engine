@@ -172,28 +172,39 @@ export function createCustomerChatSession(
       ? stampConversation(salesState)
       : createInitialSalesState({ conversationId, businessKey });
 
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        demoId,
-        conversationId,
-        business: boundBusiness,
-        messages: nextMessages,
-        salesState: outboundState,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Chat request failed.");
-    }
-
-    const data = (await response.json()) as {
+    const controller = new AbortController();
+    const requestTimeout = setTimeout(() => controller.abort(), 50000);
+    let data: {
       reply?: string;
       salesState?: SalesState;
     };
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          demoId,
+          conversationId,
+          business: boundBusiness,
+          messages: nextMessages,
+          salesState: outboundState,
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error("Chat request failed.");
+      }
+
+      data = (await response.json()) as {
+        reply?: string;
+        salesState?: SalesState;
+      };
+    } finally {
+      clearTimeout(requestTimeout);
+    }
 
     if (!data.reply?.trim()) {
       throw new Error("Empty chat reply.");

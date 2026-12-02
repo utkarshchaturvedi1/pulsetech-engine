@@ -4377,7 +4377,7 @@ function testVisitAvailabilityDoesNotPromiseOrReprice() {
   const state = createInitialSalesState();
   state.preferredTiming = "tomorrow";
   const reply = buildVisitAvailabilityReply(state, "Can someone visit tomorrow?");
-  assert(!!reply, "availability request must have a deterministic answer");
+  if (!reply) throw new Error("availability request must have a deterministic answer");
   assert(
     /tomorrow/i.test(reply) && /can’t confirm live availability/i.test(reply),
     "availability response should retain the requested day without promising a visit"
@@ -4391,8 +4391,9 @@ function testVisitAvailabilityDoesNotPromiseOrReprice() {
     createInitialSalesState(),
     "When can you visit?"
   );
+  if (!noDateReply) throw new Error("open-ended availability request must have a deterministic answer");
   assert(
-    !!noDateReply && /can’t confirm live visit availability/i.test(noDateReply),
+    /can’t confirm live visit availability/i.test(noDateReply),
     "open-ended availability request must state that the business must confirm"
   );
 }

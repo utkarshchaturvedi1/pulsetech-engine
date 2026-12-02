@@ -3,6 +3,7 @@ import { BusinessProfile } from "../types/business";
 import {
   buildOwnerUpdateReply,
   mergeOwnerProfileUpdate,
+  normalizeOwnerProfilePatch,
   summarizeOwnerProfileChanges,
   type OwnerProfilePatch,
 } from "./ownerProfileUpdate";
@@ -75,8 +76,8 @@ Rules:
     profile?: OwnerProfilePatch;
   };
 
-  const patch = data.patch || data.profile || {};
-  const isExplicitCorrection = /\b(change|correct|replace|remove|delete|stop|instead|no longer|actually|now|not|waiv|waved)\b/i.test(feedback);
+  const patch = normalizeOwnerProfilePatch(data.patch || data.profile || {});
+  const isExplicitCorrection = /\b(change|correct|replace|remove|delete|stop|instead|no longer|actually|now|not|waiv\w*|waved\w*)\b/i.test(feedback);
   const safePatch = { ...patch };
   if (Object.keys(patch.removeValues || {}).length && !isExplicitCorrection) {
     // The model can misclassify an addition as a correction. Keep additive

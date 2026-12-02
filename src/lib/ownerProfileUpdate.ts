@@ -33,6 +33,42 @@ export type OwnerProfilePatch = Partial<
   removeValues?: Partial<Record<"leadQuestions" | "systemPrompt" | "pricingRules" | "services" | "serviceAreas" | "faqs", string[]>>;
 };
 
+/**
+ * Normalize the LLM's targeted removal instructions before merging a patch.
+ * The prompt describes each field as the exact old text/items to remove, and
+ * the model can validly express a single target as a string instead of a
+ * one-element array. Accept both shapes while keeping removals exact.
+ */
+export function normalizeOwnerProfilePatch(value: unknown): OwnerProfilePatch {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid owner profile update.");
+  }
+
+  const patch = { ...(value as Record<string, unknown>) };
+  const rawRemovals = patch.removeValues;
+  if (rawRemovals === undefined) return patch as OwnerProfilePatch;
+  if (!rawRemovals || typeof rawRemovals !== "object" || Array.isArray(rawRemovals)) {
+    throw new Error("Invalid owner correction instructions.");
+  }
+
+  const normalized: Record<string, string[]> = {};
+  for (const [field, raw] of Object.entries(rawRemovals)) {
+    if (typeof raw === "string") {
+      const target = raw.trim();
+      if (!target) throw new Error("Invalid owner correction instructions.");
+      normalized[field] = [target];
+      continue;
+    }
+    if (!Array.isArray(raw) || !raw.every((item) => typeof item === "string" && item.trim())) {
+      throw new Error("Invalid owner correction instructions.");
+    }
+    normalized[field] = [...new Set((raw as string[]).map((item) => item.trim()))];
+  }
+
+  patch.removeValues = normalized;
+  return patch as OwnerProfilePatch;
+}
+
 const PATCH_KEYS: Array<Exclude<keyof OwnerProfilePatch, "removeValues">> = [
   "businessName",
   "tagline",

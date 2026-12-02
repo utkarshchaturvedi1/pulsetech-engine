@@ -26,7 +26,7 @@ import {
 import { SalesState } from "./salesState";
 import { assistantPromptedOwnerQuestion, explicitOwnerAnswer, ownerQuestionClarification, ownerQuestionReply, ownerRequiredQuestions, ownerQuestionParts, replyNeedsOwnerClarification } from "./ownerQuestions";
 import { asksVisitPrice, scopedPricing, feeOnlyPriceReply } from "./pricingScope";
-import { buildIntentAwarePriceAnswer, buildPostContactPriceReply, buildPostContactNextStepReply, normalizePreContactPriceReply } from "./salesConversation";
+import { buildIntentAwarePriceAnswer, buildPostContactPriceReply, buildPostContactNextStepReply, normalizePreContactPriceReply, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE, PRE_CONTACT_ASK_ADDRESS } from "./salesConversation";
 import { messageAsksPricingOrBilling } from "./schedulingPolicy";
 
 /**
@@ -77,7 +77,7 @@ export function assistantAskedForName(
 function getOpenAI() {
   return new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
-    timeout: 60000,
+    timeout: 20000,
   });
 }
 
@@ -320,9 +320,22 @@ export async function generateSalesReply(
   const enrichPrice = useModelForUnknownPrice;
   if (enrichPrice) deterministicHandoffReply = null;
   const fallbackPrice = buildPostContactPriceReply(salesState, business, latestUser?.content);
-  const safePriceFallback = enrichPrice
-    ? [fallbackPrice, ownerAsk].filter(Boolean).join(" ")
-    : deterministicHandoffReply || fallbackPrice;
+  const nextMissingLeadQuestion = !salesState.lead.name?.trim()
+    ? PRE_CONTACT_ASK_FIRST_NAME
+    : !salesState.lead.phone?.trim()
+      ? PRE_CONTACT_ASK_PHONE
+      : !salesState.lead.address?.trim()
+        ? PRE_CONTACT_ASK_ADDRESS
+        : null;
+  const preContactPriceFallback = [
+    buildIntentAwarePriceAnswer(salesState, business, latestUser?.content),
+    nextMissingLeadQuestion,
+  ].filter(Boolean).join(" ");
+  const safePriceFallback = !completeLead
+    ? preContactPriceFallback
+    : enrichPrice
+      ? [fallbackPrice, ownerAsk].filter(Boolean).join(" ")
+      : deterministicHandoffReply || fallbackPrice;
   if (deterministicHandoffReply) {
     console.log("[chatTiming]", {
       conversationId: salesState.conversationId || "(none)",
@@ -388,9 +401,9 @@ ${extra}`
   try {
     reply = await requestReply();
   } catch {
-    // AI outages must not turn a customer turn into an HTTP error. Continue
-    // with the saved deterministic answer or the next unanswered owner prompt.
-    reply = enrichPrice
+    // AI outages must not turn a customer turn into an HTTP error or leave a
+    // direct pricing question unanswered. Keep the lead flow moving safely.
+    reply = priceTurn
       ? safePriceFallback
       : ownerClarification && pending
         ? ownerQuestionClarification(pending)

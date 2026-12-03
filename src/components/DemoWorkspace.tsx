@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import PulseTechEngineChat from "./PulseTechEngineChat";
+import PeterSavedProfile from "./PeterSavedProfile";
 import CustomerAI from "./CustomerAI";
 import VoiceDemoCard from "./VoiceDemoCard";
 import { BusinessProfile } from "../types/business";
@@ -120,6 +121,8 @@ export default function DemoWorkspace({
               </div>
             </div>
           </header>
+
+          <PeterSavedProfile profile={business} demoId={resolvedDemoId} onSaved={handleProfileUpdate} />
 
           <div className="pt-demo-workspace">
             <section

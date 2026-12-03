@@ -49,7 +49,10 @@ export function deduplicatePricingText(text: string): string {
   const normalized = new Set<string>();
 
   for (const fragment of fragments) {
-    const sentence = fragment.trim();
+    const rawSentence = fragment.trim();
+    const sentence = /^(?:it|the (?:visit |estimation )?fee) (?:gets|is|will be) (?:waved off|waived) if (?:they|you|the customer) (?:continue|proceed) with (?:our|the) services[.!]?$/i.test(rawSentence)
+      ? "The fee is waived if you proceed with the service."
+      : rawSentence;
     if (!sentence) continue;
     const exactKey = sentence.toLowerCase().replace(/[^a-z0-9$]+/g, " ").trim();
     if (normalized.has(exactKey)) continue;

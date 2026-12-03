@@ -72,6 +72,7 @@ export function ownerQuestionParts(question: string): string[] {
 
 function eitherOrOptions(question: string): string[] | null {
   if (!/\b(?:is|are|do|does|did|was|were)\b/i.test(question)) return null;
+  if (/^(?:do|did) you (?:already )?have\b.*\b(?:estimate or (?:a )?quote|quote or (?:an? )?estimate)\b/i.test(question)) return null;
   const cleaned = question.replace(/[?]+$/g, "").trim();
   const orAt = cleaned.toLowerCase().lastIndexOf(" or ");
   if (orAt < 0) return null;

@@ -68,7 +68,7 @@ export function sanitizeUnsupportedExpertiseBoilerplate(
 
 
 function isWorkDurationQuestion(text: string): boolean {
-  return /\bhow long\b.{0,100}\b(take|last|complete|finish|install|repair|replace|build|work)\b|\bhow many (?:hours?|days?|weeks?|months?)\b|\b(?:typical )?(?:timeline|duration)\b/i.test(text);
+  return /\b(?:how long|how much time)\b.{0,100}\b(take|last|complete|finish|install|repair|replace|build|work)\b|\bhow many (?:hours?|days?|weeks?|months?)\b|\b(?:typical )?(?:timeline|duration)\b/i.test(text);
 }
 
 function replyIncludesDuration(reply: string): boolean {
@@ -330,8 +330,13 @@ export async function generateSalesReply(
   const ownerClarification = Boolean(
     pending && requiredPending && prompted && replyNeedsOwnerClarification(pending, answer)
   );
-  const priceTurn = messageAsksPricingOrBilling(latestUser?.content || "") || asksVisitPrice(latestUser?.content);
-  const durationQuestion = isWorkDurationQuestion(latestUser?.content || "");
+  const durationQuestion = isWorkDurationQuestion(answer);
+  const priceInput = durationQuestion ? answer.replace(/\bhow much time\b/gi, "how long") : answer;
+  const priceTurn = messageAsksPricingOrBilling(priceInput) || asksVisitPrice(priceInput);
+  if (alreadyScheduled && ownerQuestionCompletedThisTurn && ownerAnswerVerified && !ownerAsk &&
+      /^(?:yes|no|yep|nope|yeah|sure|yes please)[.!]?$/i.test(answer)) {
+    deterministicHandoffReply = "Thanks, that’s all I need. The team will follow up.";
+  }
   const completeLead = Boolean(
     salesState.lead.name?.trim() && salesState.lead.phone?.trim() && salesState.lead.address?.trim()
   );

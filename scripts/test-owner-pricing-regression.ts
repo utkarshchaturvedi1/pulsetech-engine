@@ -134,6 +134,34 @@ async function run() {
     assert.match(subscription, /\$49/);
     assert.doesNotMatch(subscription, /\$45/);
 
+    const quoteQuestion = 'Do you already have a price estimate or quote for solar for this property?';
+    const visitQuestion = 'Are you available for a brief on-site visit so we can provide an accurate installation cost?';
+    const feeQuestion = 'Are you willing to pay an $85 on-site estimation fee, which will be waived if you proceed with our services?';
+    const required = [visitQuestion, feeQuestion, quoteQuestion];
+    const qualificationBusiness = { ...replayBusiness, businessName: 'Sunrun', leadQuestions: required, ownerLeadQuestions: required };
+    let stateWithQuestions = createInitialSalesState({ conversationId: 'conv_original_solar_closure' });
+    const qualificationMessages: Parameters<typeof generateSalesReply>[1] = [];
+    async function qualificationTurn(content: string) {
+      qualificationMessages.push({ role: 'user', content });
+      const turn = await generateSalesReply(qualificationBusiness, qualificationMessages, stateWithQuestions);
+      stateWithQuestions = turn.salesState;
+      qualificationMessages.push({ role: 'assistant', content: turn.reply });
+      return turn.reply;
+    }
+    await qualificationTurn('I want to install solar system at home. how much will it cost>');
+    await qualificationTurn('UTK');
+    await qualificationTurn('2025550147');
+    const durationReply = await qualificationTurn('How much time does it take to install the whole system?');
+    assert.match(durationReply, /day|weeks|months/i);
+    assert.doesNotMatch(durationReply, /\$45|exact total/i);
+    assert.match(await qualificationTurn('ok.. I live in 1500 Meril Street, Dallas TX 75201'), /brief on-site visit/i);
+    assert.match(await qualificationTurn('Yes'), /willing to pay/i);
+    assert.match(await qualificationTurn('yes'), /price estimate or quote/i);
+    const closure = await qualificationTurn('no');
+    assert.match(closure, /that.s all I need/i);
+    assert.doesNotMatch(closure, /\?/);
+    assert.equal(stateWithQuestions.ownerQuestionAnswers[quoteQuestion]?.toLowerCase(), 'no');
+
     const websiteProfile = createBusinessProfile({
       website:'https://scraped-business.test', businessName:'Website Business',
       tagline:'Website tagline', phone:'2145550100', email:'office@example.test',

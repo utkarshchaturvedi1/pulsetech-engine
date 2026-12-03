@@ -162,6 +162,23 @@ async function run() {
     assert.doesNotMatch(closure, /\?/);
     assert.equal(stateWithQuestions.ownerQuestionAnswers[quoteQuestion]?.toLowerCase(), 'no');
 
+    const closeAfterAddress = await saveOwnerFeedback(qualificationBusiness, 'Close after the address.');
+    assert.deepEqual(closeAfterAddress.profile.ownerLeadQuestions, []);
+    assert.deepEqual(closeAfterAddress.profile.leadQuestions, required);
+    assert.equal(closeAfterAddress.profile.pricingRules, qualificationBusiness.pricingRules);
+    const newLeadState = createInitialSalesState({ conversationId: 'conv_original_close_at_address' });
+    newLeadState.lead.name = 'Casey';
+    newLeadState.lead.phone = '2025550147';
+    newLeadState.customerNeed = newLeadState.primaryNeed = 'Install solar panels';
+    newLeadState.intent = 'HIGH';
+    const closed = await generateSalesReply(closeAfterAddress.profile, [
+      { role: 'assistant', content: "What's the service address?" },
+      { role: 'user', content: '1500 Meril Street, Dallas TX 75201' },
+    ], newLeadState);
+    assert.equal(closed.salesState.leadDeliveryStatus, 'SENT');
+    assert.match(closed.reply, /reach out/i);
+    assert.doesNotMatch(closed.reply, /\?/);
+
     const websiteProfile = createBusinessProfile({
       website:'https://scraped-business.test', businessName:'Website Business',
       tagline:'Website tagline', phone:'2145550100', email:'office@example.test',

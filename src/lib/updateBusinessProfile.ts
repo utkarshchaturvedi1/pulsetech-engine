@@ -29,6 +29,15 @@ export async function applyOwnerFeedbackToProfile(
     return { profile, changes, reply: buildOwnerUpdateReply(changes, true) };
   }
 
+  if (/^(?:please )?close after (?:collecting )?the (?:service )?address[.!]?$/i.test(declaration)) {
+    const profile = mergeOwnerProfileUpdate(business, { ownerLeadQuestions: [] });
+    return {
+      profile,
+      changes: summarizeOwnerProfileChanges(business, profile),
+      reply: "I’ll close after collecting the service address. Your saved questions are now optional.",
+    };
+  }
+
   const prompt = `
 You are helping a business owner correct the shared BusinessProfile used by website chat and inbound phone.
 

@@ -423,6 +423,12 @@ You can reply "retry" to try analyzing again.`
         error?: string;
       };
 
+      if (response.status === 409) {
+        return "The profile was updated elsewhere before this instruction could be saved. Please send this instruction again.";
+      }
+      if ([401, 403].includes(response.status)) {
+        return "I couldn’t save that instruction. Sign in with an account that can edit this business profile.";
+      }
       if (!response.ok || !data.profile) {
         throw new Error(data.error || "Unable to update knowledge.");
       }
@@ -469,6 +475,7 @@ You can reply "retry" to try analyzing again.`
                   : "Analyzing your website..."
         }
         disabled={phase === "analyzing"}
+        queueReplies={phase === "ready"}
         onUserMessage={handleUserMessage}
         statusSlot={
           showProgress && phase === "analyzing" ? (

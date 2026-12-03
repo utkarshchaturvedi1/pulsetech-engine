@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createBusinessProfile } from '../src/lib/businessProfile';
+import { applyOwnerFeedbackToProfile as saveOwnerFeedback } from '../src/lib/updateBusinessProfile';
 import { mergeOwnerProfileUpdate } from '../src/lib/ownerProfileUpdate';
 import { buildIntentAwarePriceAnswer, PRE_CONTACT_ASK_ADDRESS, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE } from '../src/lib/salesConversation';
 import { feeOnlyPriceReply, scopedPricing } from '../src/lib/pricingScope';
@@ -96,16 +97,16 @@ async function run() {
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   process.env.LEAD_HANDOFF_DRY_RUN = 'true';
   try {
-    const replayBusiness = mergeOwnerProfileUpdate(
+    const { profile: replayBusiness } = await saveOwnerFeedback(
       createBusinessProfile({
         ...business,
         website: 'https://solar-replay.example.test',
         services: ['Residential solar installation'],
-        leadQuestions: [],
-        ownerLeadQuestions: [],
+        leadQuestions: ['Are you interested in our subscription plan that starts at $49/month?'],
+        ownerLeadQuestions: ['Are you interested in our subscription plan that starts at $49/month?'],
         pricingRules: 'We charge a $45 estimation visit fee. It is waived if you proceed with our services.',
       }),
-      { pricingRules: 'Monthly solar maintenance subscriptions start at $49/month.' },
+      'We also have a subscription plan for maintainance from $49 per month',
     );
     const replayMessages: Parameters<typeof generateSalesReply>[1] = [];
     let replayState = createInitialSalesState({ conversationId: 'conv_solar_original_replay' });

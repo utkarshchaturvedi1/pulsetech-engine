@@ -7,6 +7,12 @@ const DESCRIPTION_ANSWER = /\b(?:i|we)\s+(?:need|want|would like)\s+(?:to\s+)?(?
 const YES_NO_QUESTION = /^(?:do|does|did|is|are|was|were|have|has|will|would)\b/i;
 const BARE_YES_NO = /^(?:yes|no|yep|nope|yeah|sure|yes please)[.!]?$/i;
 
+/** An offer to buy a recurring plan is separate from service intake. */
+export function isRecurringPlanOffer(question: string): boolean {
+  return /\b(?:subscription|membership|maintenance plan)\b/i.test(question) &&
+    /^(?:are you interested in|would you (?:be interested in|like to (?:learn|hear|sign up|subscribe|enroll)|like (?:to add|our|a))|do you want (?:to|our|a))\b/i.test(question.trim());
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

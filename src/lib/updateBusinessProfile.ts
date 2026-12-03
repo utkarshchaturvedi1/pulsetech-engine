@@ -16,6 +16,19 @@ export async function applyOwnerFeedbackToProfile(
   business: BusinessProfile,
   feedback: string
 ): Promise<{ profile: BusinessProfile; reply: string; changes: string[] }> {
+  // A standalone plan price is business knowledge and needs no model interpretation.
+  // Leave corrections, bundled instructions and requests to ask questions on the model path.
+  const declaration = feedback.trim();
+  if (
+    /^we (?:also )?(?:have|offer|provide) (?:a |an |our )?[^.!?\n]{0,100}\b(?:subscription|membership|maintenance plan)\b[^.!?\n]{0,100}\$\s?\d+(?:\.\d{2})?(?:\s*(?:per month|\/month|monthly))?\.?$/i.test(declaration) &&
+    !/\b(?:ask|confirm|instead|replace|change|remove|but|and)\b/i.test(declaration)
+  ) {
+    const pricingRule = declaration.endsWith(".") ? declaration : declaration + ".";
+    const profile = mergeOwnerProfileUpdate(business, { pricingRules: pricingRule });
+    const changes = summarizeOwnerProfileChanges(business, profile);
+    return { profile, changes, reply: buildOwnerUpdateReply(changes, true) };
+  }
+
   const prompt = `
 You are helping a business owner correct the shared BusinessProfile used by website chat and inbound phone.
 

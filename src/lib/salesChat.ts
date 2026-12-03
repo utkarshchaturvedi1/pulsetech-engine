@@ -24,7 +24,7 @@ import {
   visitorRequestsBusinessPhone,
 } from "./salesController";
 import { SalesState } from "./salesState";
-import { assistantPromptedOwnerQuestion, explicitOwnerAnswer, ownerQuestionClarification, ownerQuestionReply, ownerRequiredQuestions, ownerQuestionParts, replyNeedsOwnerClarification } from "./ownerQuestions";
+import { isRecurringPlanOffer, assistantPromptedOwnerQuestion, explicitOwnerAnswer, ownerQuestionClarification, ownerQuestionReply, ownerRequiredQuestions, ownerQuestionParts, replyNeedsOwnerClarification } from "./ownerQuestions";
 import { asksRecurringPrice, asksVisitPrice, scopedPricing, feeOnlyPriceReply } from "./pricingScope";
 import { buildIntentAwarePriceAnswer, buildPostContactPriceReply, buildPostContactNextStepReply, normalizePreContactPriceReply, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE, PRE_CONTACT_ASK_ADDRESS } from "./salesConversation";
 import { detectVisitPreferenceRequest, extractPreferredVisitTimeFromText, messageAsksPricingOrBilling } from "./schedulingPolicy";
@@ -223,6 +223,12 @@ export async function generateSalesReply(
   salesState: SalesState;
   leadDelivery?: () => Promise<void>;
 }> {
+  // Older profiles can contain generated sales offers among intake questions.
+  business = {
+    ...business,
+    leadQuestions: business.leadQuestions.filter((question) => !isRecurringPlanOffer(question)),
+    ownerLeadQuestions: business.ownerLeadQuestions?.filter((question) => !isRecurringPlanOffer(question)),
+  };
   const started = Date.now();
   const latestUser = [...messages].reverse().find((m) => m.role === "user");
 

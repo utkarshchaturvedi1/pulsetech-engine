@@ -6,7 +6,7 @@ import type { SalesChatMessage } from "@/lib/salesChat";
 
 const opening: SalesChatMessage = { role: "assistant", content: "Hi! How can I help you today?" };
 
-export default function PreviewChat({ solarTest }: { solarTest: boolean }) {
+export default function PreviewChat() {
   const [messages, setMessages] = useState<SalesChatMessage[]>([opening]);
   const [lead, setLead] = useState<PreviewLead | null>(null);
   const [message, setMessage] = useState("");
@@ -25,7 +25,7 @@ export default function PreviewChat({ solarTest }: { solarTest: boolean }) {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flow: "chat-preview", solarTest, messages: next, lead }),
+        body: JSON.stringify({ flow: "chat-preview", messages: next, lead }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The preview could not reply.");

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { runChatPreviewTurn, type PreviewLead } from "../src/lib/chatPreviewFlow";
-import { solarChatPreviewProfile } from "../src/lib/chatPreviewProfile";
+import { texasSolarProfessionalTestProfile } from "../src/data/testBusinessProfiles";
 import type { SalesChatMessage } from "../src/lib/salesChat";
+
+const solarChatPreviewProfile = {
+  ...texasSolarProfessionalTestProfile,
+  pricingRules: "Installation requires an assessment. The visit is $85, waived if you proceed. The subscription starts at $49/month for existing customers.",
+};
 
 async function main() {
   let lead: PreviewLead | undefined;
@@ -47,6 +52,27 @@ async function main() {
     '{"address":"123 Audit Test Lane"}', "It starts at $49/month for existing customers.", "OK",
   ], /\$49\/month/);
   assert.equal(lead?.address, "123 Audit Test Lane, Dallas TX 75201");
+  const plumbing = {
+    ...texasSolarProfessionalTestProfile,
+    businessName: "Test Plumbing",
+    services: ["Drain repair"],
+    pricingRules: "The drain visit fee is $63.",
+  };
+  let requests = 0;
+  const otherBusiness = await runChatPreviewTurn(
+    plumbing,
+    [{ role: "user", content: "How much is a drain visit?" }],
+    undefined,
+    async (_instructions, input) => {
+      requests += 1;
+      if (requests === 1) return "{}";
+      assert.match(input, /Test Plumbing/);
+      assert.match(input, /\$63/);
+      assert.doesNotMatch(input, /\$(?:85|49)/);
+      return requests === 2 ? "A drain visit is $63." : "OK";
+    },
+  );
+  assert.match(otherBusiness.reply, /\$63/);
   console.log("PASS Preview solar flow, price correction, contact capture, and direct subscription question");
 }
 

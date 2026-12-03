@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
 
 async function handleChatPreview(body: Record<string, unknown>) {
   if (!isChatPreviewEnabled()) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  const account = await loadChatPreviewAccount(body.solarTest === true);
+  const account = await loadChatPreviewAccount();
   if (!account) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   if (!account.profile) return NextResponse.json({ error: "No business profile is connected." }, { status: 404 });
 

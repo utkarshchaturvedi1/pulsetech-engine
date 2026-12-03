@@ -32,7 +32,6 @@ type PulseTechEngineChatProps = {
   skipAnalysis?: boolean;
   /** Shared demo id. Required for owner updates so one client cannot write another profile. */
   demoId?: string;
-  requireDurableSave?: boolean;
 };
 
 type ChatPhase =
@@ -99,11 +98,10 @@ export default function PulseTechEngineChat({
   business = null,
   skipAnalysis = false,
   demoId = "",
-  requireDurableSave = false,
 }: PulseTechEngineChatProps) {
   const [phase, setPhase] = useState<ChatPhase>(() => {
     if (!skipAnalysis) return "analyzing";
-    if (!requireDurableSave && business && shouldCollectLeadAlertSetup(business)) {
+    if (business && shouldCollectLeadAlertSetup(business)) {
       return "collecting_email";
     }
     return "ready";
@@ -123,12 +121,10 @@ export default function PulseTechEngineChat({
   const onUpdateRef = useRef(onProfileUpdate);
   const [openingMessage] = useState(() => {
     if (!skipAnalysis) return ANALYZING_MESSAGE;
-    if (!requireDurableSave && business && shouldCollectLeadAlertSetup(business)) {
+    if (business && shouldCollectLeadAlertSetup(business)) {
       return LEAD_ALERT_EMAIL_PROMPT;
     }
-    return requireDurableSave
-      ? "Tell me what you’d like the customer assistant to know or do."
-      : inviteReadyMessage(business, demoId);
+    return inviteReadyMessage(business, demoId);
   });
   const pendingEmailRef = useRef("");
   const inviteSeededRef = useRef(false);
@@ -147,14 +143,14 @@ export default function PulseTechEngineChat({
     inviteSeededRef.current = true;
     setShowProgress(false);
     setProgress(100);
-    if (!requireDurableSave && business && shouldCollectLeadAlertSetup(business)) {
+    if (business && shouldCollectLeadAlertSetup(business)) {
       // This effect completes the no-analysis invitation setup state machine.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPhase("collecting_email");
     } else {
       setPhase("ready");
     }
-  }, [skipAnalysis, business, requireDurableSave]);
+  }, [skipAnalysis, business]);
 
   useEffect(() => {
     if (skipAnalysis) return;
@@ -299,10 +295,9 @@ You can reply "retry" to try analyzing again.`
     const data = (await response.json()) as {
       profile?: BusinessProfile;
       persisted?: boolean;
-      durable?: boolean;
       error?: string;
     };
-    if (!response.ok || data.persisted === false || (requireDurableSave && data.durable !== true) || !data.profile) {
+    if (!response.ok || data.persisted === false || !data.profile) {
       throw new Error(data.error || "Unable to save lead alerts.");
     }
     businessRef.current = data.profile;
@@ -425,16 +420,11 @@ You can reply "retry" to try analyzing again.`
         reply?: string;
         profile?: BusinessProfile;
         persisted?: boolean;
-        durable?: boolean;
         error?: string;
       };
 
       if (!response.ok || !data.profile) {
         throw new Error(data.error || "Unable to update knowledge.");
-      }
-
-      if (requireDurableSave && data.durable !== true) {
-        return "I couldn’t save that instruction to the business profile. Please try again.";
       }
 
       businessRef.current = data.profile;

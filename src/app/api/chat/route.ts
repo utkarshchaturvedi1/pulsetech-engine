@@ -1,7 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
 
-import { isChatPreviewEnabled, loadChatPreviewAccount } from "@/lib/chatPreviewProfile";
-import { runChatPreviewTurn, type PreviewLead } from "@/lib/chatPreviewFlow";
 import { BusinessProfile } from "../../../types/business";
 import {
   generateSalesReply,
@@ -66,7 +64,6 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    if (body.flow === "chat-preview") return await handleChatPreview(body);
     let business = body.business;
     const messages = body.messages;
     const conversationId = body.conversationId;
@@ -152,30 +149,4 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
-}
-
-
-async function handleChatPreview(body: Record<string, unknown>) {
-  if (!isChatPreviewEnabled()) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  const account = await loadChatPreviewAccount();
-  if (!account) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
-  if (!account.profile) return NextResponse.json({ error: "No business profile is connected." }, { status: 404 });
-
-  const messages = body.messages;
-  if (!isChatMessages(messages) || messages.length > 100 ||
-      messages.some((message) => message.content.length > 2000) ||
-      messages.at(-1)?.role !== "user") {
-    return NextResponse.json({ error: "A valid customer message is required." }, { status: 400 });
-  }
-
-  // Preview lead state is for the test UI only and never authorizes a notification.
-  const submitted = body.lead && typeof body.lead === "object" ? body.lead as Record<string, unknown> : {};
-  const lead: PreviewLead = { name: null, phone: null, address: null, need: null };
-  for (const field of ["name", "phone", "address", "need"] as const) {
-    const value = submitted[field];
-    if (typeof value === "string" && value.trim() && value.length <= 240) lead[field] = value;
-  }
-
-  const result = await runChatPreviewTurn(account.profile, messages, lead);
-  return NextResponse.json(result);
 }

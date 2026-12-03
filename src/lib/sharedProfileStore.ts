@@ -174,14 +174,6 @@ function applyRecoveredOwnerQuestions(demo: StoredDemo): StoredDemo {
   return { ...demo, profile: { ...demo.profile, ownerLeadQuestions: recovered } };
 }
 
-/** Load the current Peter-managed profile without filesystem or bundled fallbacks. */
-export async function loadDatabaseSharedProfile(id: string): Promise<StoredDemo | null> {
-  const safe = sanitizeDemoId(id);
-  if (!safe) return null;
-  const record = await loadSupabaseRecord(safe);
-  return record ? applyRecoveredOwnerQuestions(record) : null;
-}
-
 /** Shared BusinessProfile lookup for website demo and inbound voice. */
 export async function loadSharedProfile(
   id: string

@@ -122,8 +122,6 @@ export default function DemoWorkspace({
             </div>
           </header>
 
-          <PeterSavedProfile profile={business} demoId={resolvedDemoId} onSaved={handleProfileUpdate} />
-
           <div className="pt-demo-workspace">
             <section
               className="pt-demo-panel pt-demo-panel-owner"
@@ -144,6 +142,7 @@ export default function DemoWorkspace({
                     demoId={resolvedDemoId}
                     skipAnalysis
                     onProfileUpdate={handleProfileUpdate}
+                    savedProfileHref="#saved-with-peter"
                     className="h-full min-h-0 min-w-0 w-full"
                   />
                 </div>
@@ -188,6 +187,7 @@ export default function DemoWorkspace({
           >
             <VoiceDemoCard demoId={resolvedDemoId} />
           </div>
+          <PeterSavedProfile profile={business} demoId={resolvedDemoId} onSaved={handleProfileUpdate} />
         </div>
       </div>
     </div>

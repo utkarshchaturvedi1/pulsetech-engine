@@ -151,9 +151,9 @@ async function run() {
     await qualificationTurn('I want to install solar system at home. how much will it cost>');
     await qualificationTurn('UTK');
     await qualificationTurn('2025550147');
-    const durationReply = await qualificationTurn('How much time does it take to install the whole system?');
+    const durationReply = await qualificationTurn('how much time does it take for complete installation');
     assert.match(durationReply, /day|weeks|months/i);
-    assert.doesNotMatch(durationReply, /\$45|exact total/i);
+    assert.doesNotMatch(durationReply, /\$45|exact total|what.s the service address/i);
     assert.match(await qualificationTurn('ok.. I live in 1500 Meril Street, Dallas TX 75201'), /brief on-site visit/i);
     assert.match(await qualificationTurn('Yes'), /willing to pay/i);
     assert.match(await qualificationTurn('yes'), /price estimate or quote/i);

@@ -45,7 +45,7 @@ export default function PeterSavedProfile({ profile, demoId, onSaved }: {
   }
 
   return (
-    <details open className="mb-4 rounded-xl border border-slate-200 bg-white text-sm text-slate-900">
+    <details id="saved-with-peter" open className="mb-4 mt-4 scroll-mt-4 rounded-xl border border-slate-200 bg-white text-sm text-slate-900">
       <summary className="cursor-pointer px-4 py-3 font-semibold">Saved with Peter</summary>
       {(status || error || selection) && <div className="border-t border-slate-100 px-4 pt-3">
         {status && <p role="status" className="mb-2 text-emerald-700">{status}</p>}

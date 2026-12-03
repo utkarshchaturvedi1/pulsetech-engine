@@ -368,7 +368,7 @@ export async function generateSalesReply(
   ) {
     deterministicHandoffReply = buildFailedLeadHandoffCustomerMessage(business);
   }
-  if (!deterministicHandoffReply) {
+  if (!deterministicHandoffReply && !durationQuestion) {
     deterministicHandoffReply = resolveDeterministicPreContactReply(
       salesState,
       business,
@@ -427,7 +427,7 @@ export async function generateSalesReply(
 
   // Appointment availability is never inferred from a language model. Give a
   // truthful availability boundary, retain any stated timing, and keep lead capture moving.
-  const availabilityQuestion = !priceTurn
+  const availabilityQuestion = !priceTurn && !durationQuestion
     ? buildVisitAvailabilityReply(salesState, latestUser?.content || "")
     : null;
   if (availabilityQuestion && !handoff.attempted) {

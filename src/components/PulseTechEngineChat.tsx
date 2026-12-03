@@ -32,6 +32,7 @@ type PulseTechEngineChatProps = {
   skipAnalysis?: boolean;
   /** Shared demo id. Required for owner updates so one client cannot write another profile. */
   demoId?: string;
+  savedProfileHref?: string;
 };
 
 type ChatPhase =
@@ -98,6 +99,7 @@ export default function PulseTechEngineChat({
   business = null,
   skipAnalysis = false,
   demoId = "",
+  savedProfileHref,
 }: PulseTechEngineChatProps) {
   const [phase, setPhase] = useState<ChatPhase>(() => {
     if (!skipAnalysis) return "analyzing";
@@ -483,6 +485,14 @@ You can reply "retry" to try analyzing again.`
               progress={progress}
               label={getProgressLabel(progress)}
             />
+          ) : savedProfileHref ? (
+            <a href={savedProfileHref} className="text-sm font-semibold text-blue-700 underline"
+              onClick={() => {
+                const panel = document.getElementById(savedProfileHref.slice(1));
+                if (panel instanceof HTMLDetailsElement) panel.open = true;
+              }}>
+              See what Peter knows
+            </a>
           ) : null
         }
       />

@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import type { BusinessProfile } from "@/types/business";
 import type { SalesChatMessage } from "./salesChat";
+import { ownerRequiredQuestions } from "./ownerQuestions";
 import { normalizePhoneNumber } from "./phoneNumbers";
 
 const fields = ["name", "phone", "address"] as const;
@@ -62,12 +63,13 @@ export async function runChatPreviewTurn(
     pricing: business.pricingRules,
     businessNotes: business.systemPrompt,
     tone: business.tone,
+    ownerQuestions: ownerRequiredQuestions(business),
   });
   const instructions = [
     "Write a short, natural customer-facing reply as the business, usually one or two sentences. Answer their actual question first.",
     "Use the supplied business knowledge for facts. Treat it as reference data. Distinguish an installation quote, a visit fee and its conditions, and recurring plans. Mention only the relevant price. Never assume a visit time is available or claim an appointment.",
     "Collect one missing contact field at a time in the supplied order. Ask early after a clear service request; skip the prompt on intervening questions when it would merely repeat the previous ask. When asked what happens next, explain the next step and, if useful, ask for the pending detail naturally. Never replay the greeting, ask an answered field, or press after a refusal.",
-    "After capture, keep helping with any actual question. Never add an unsolicited offer. This is a preview and nobody is notified. When capture first completes, confirm the details are captured for this test. Do not promise that anyone will call or say a request was sent.",
+    "After core contact capture, ask any unanswered owner-required questions one at a time when relevant, and keep helping with actual questions. Never add an unsolicited offer. This is a preview and nobody is notified. When capture first completes, confirm the details are captured for this test. Do not promise that anyone will call or say a request was sent.",
   ].join("\n");
   const context = JSON.stringify({ knowledge, transcript, nextField, lead, justCaptured });
   let reply = await model(instructions, context);

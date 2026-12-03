@@ -776,14 +776,20 @@ export function resolveDeterministicPreContactReply(
     state.leadStatus === "SECURING";
   if (!highIntent || isLeadContactComplete(state)) return null;
 
-  // Let direct customer questions reach the answer objective before form capture.
-  if (asksSubstantiveQuestionBeforeLeadCapture(latestUserMessage || "")) return null;
-
   const missing = missingLeadFields(state);
   const field = missing[0];
   if (field !== "name" && field !== "phone" && field !== "address") {
     return null;
   }
+
+  if (/^(?:(?:ok(?:ay)?|sure)[\s.!?,]*)?(?:so\s+)?(?:what(?:’s|'s| is) next|what now|what happens next|what do i do now)[\s?!.,>]*$/i.test(latestUserMessage?.trim() || "")) {
+    const next = field === "name" ? "What’s your first name?"
+      : field === "phone" ? "What’s the best number to reach you?" : "What’s the service address?";
+    return `I can take your details so the team can follow up and confirm the next step. ${next}`;
+  }
+
+  // Let direct customer questions reach the answer objective before form capture.
+  if (asksSubstantiveQuestionBeforeLeadCapture(latestUserMessage || "")) return null;
 
   let reply = resolveWarmPreContactReply(
     state,

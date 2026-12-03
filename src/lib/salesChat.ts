@@ -25,7 +25,7 @@ import {
 } from "./salesController";
 import { SalesState } from "./salesState";
 import { assistantPromptedOwnerQuestion, explicitOwnerAnswer, ownerQuestionClarification, ownerQuestionReply, ownerRequiredQuestions, ownerQuestionParts, replyNeedsOwnerClarification } from "./ownerQuestions";
-import { asksVisitPrice, scopedPricing, feeOnlyPriceReply } from "./pricingScope";
+import { asksRecurringPrice, asksVisitPrice, scopedPricing, feeOnlyPriceReply } from "./pricingScope";
 import { buildIntentAwarePriceAnswer, buildPostContactPriceReply, buildPostContactNextStepReply, normalizePreContactPriceReply, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE, PRE_CONTACT_ASK_ADDRESS } from "./salesConversation";
 import { detectVisitPreferenceRequest, extractPreferredVisitTimeFromText, messageAsksPricingOrBilling } from "./schedulingPolicy";
 
@@ -332,7 +332,7 @@ export async function generateSalesReply(
   const pricing = scopedPricing(business);
   const useModelForUnknownPrice = Boolean(
     priceTurn && completeLead && !asksVisitPrice(latestUser?.content) &&
-      !pricing.service && process.env.OPENAI_API_KEY
+      !asksRecurringPrice(latestUser?.content) && !pricing.service && process.env.OPENAI_API_KEY
   );
   // Use the model for unknown project prices when available so it can answer the
   // specific question with relevant factors. Keep a safe deterministic fallback.

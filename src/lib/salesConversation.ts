@@ -4,7 +4,7 @@ import {
   verifiedPricingRulesText,
 } from "./businessProfile";
 import type { SalesState } from "./salesState";
-import { asksVisitPrice, scopedPricing, separateVisitFee } from "./pricingScope";
+import { asksRecurringPrice, asksVisitPrice, scopedPricing, separateVisitFee } from "./pricingScope";
 
 export const PRE_CONTACT_ASK_FIRST_NAME = "What's your first name?";
 export const PRE_CONTACT_ASK_PHONE =
@@ -372,7 +372,8 @@ export function buildIntentAwarePriceAnswer(
   const tone = needToneFromState(state, business);
   // Only non-empty string pricingRules are customer-facing verified text.
   // Structured/non-string shapes fall through to truthful no-invented-price.
-  const { visit, service } = scopedPricing(business);
+  const { visit, service, recurring } = scopedPricing(business);
+  if (asksRecurringPrice(latestUserMessage)) return recurring || "I don’t have verified plan pricing to share.";
   if (asksVisitPrice(latestUserMessage) && visit) return visit;
   if (service) return [service, separateVisitFee(business)].filter(Boolean).join(" ");
 

@@ -99,17 +99,33 @@ export function deduplicatePricingText(text: string): string {
   return kept.join(" ").replace(/\s{2,}/g, " ").trim();
 }
 
-/** Preserve fee conditions with their fee, never treat them as project prices. */
-export function scopedPricing(business: BusinessProfile): { visit: string; service: string } {
+const RECURRING_PRICE_RE = /\b(?:subscriptions?|monthly|per month|maintenance plans?|memberships?)\b|\/month\b/i;
+
+export function asksRecurringPrice(message?: string): boolean {
+  return RECURRING_PRICE_RE.test(message || "") &&
+    /\b(?:cost|price|pricing|charge|fee|how much|what|tell me|do you|is there)\b/i.test(message || "");
+}
+
+/** Separate recurring terms, visit terms and service quotes using the saved profile. */
+export function scopedPricing(business: BusinessProfile): { visit: string; service: string; recurring: string } {
   const raw = verifiedPricingRulesText(business.pricingRules) || "";
-  const visit: string[] = [], service: string[] = [];
+  const visit: string[] = [], service: string[] = [], recurring: string[] = [];
   let previousVisit = false;
   for (const part of raw.split(/(?<=[.!?])\s+|\n+/).filter(Boolean)) {
+    if (RECURRING_PRICE_RE.test(part)) {
+      recurring.push(part);
+      previousVisit = false;
+      continue;
+    }
     const isVisit: boolean = VISIT_SCOPE_RE.test(part) || (previousVisit && /\b(waiv|waved|credit|deduct|appl|refund|proceed|continu)/i.test(part));
     (isVisit ? visit : service).push(part);
     previousVisit = isVisit;
   }
-  return { visit: deduplicatePricingText(visit.join(" ")), service: deduplicatePricingText(service.join(" ")) };
+  return {
+    visit: deduplicatePricingText(visit.join(" ")),
+    service: deduplicatePricingText(service.join(" ")),
+    recurring: deduplicatePricingText(recurring.join(" ")),
+  };
 }
 
 export function asksVisitPrice(message?: string): boolean {

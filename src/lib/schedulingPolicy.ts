@@ -4,7 +4,7 @@ import {
   verifiedPricingRulesText,
 } from "./businessProfile";
 import type { SalesObjective, UrgencyLevel } from "./salesState";
-import { scopedPricing, separateVisitFee, asksVisitPrice } from "./pricingScope";
+import { scopedPricing, separateVisitFee, asksRecurringPrice, asksVisitPrice } from "./pricingScope";
 
 /**
  * Website chat: after contact fields are in, ask preferred time without
@@ -96,6 +96,7 @@ export function isQueuedLeadHandoffCustomerMessage(reply: string): boolean {
 export function messageAsksPricingOrBilling(text: string): boolean {
   const t = text.toLowerCase();
   return (
+    asksRecurringPrice(t) ||
     /\b(how (do|does|are) (you|y'?all|the (company|team|business)) charge|how (is|are) (pricing|billing|charges?)|hourly or|fixed (price|rate|fee)|project (price|rate|pricing)|full work|for the (full )?job|billing|how much|what(?:'s| is) the (price|cost|charge|fee)|what (?:will|would|does|could|might) (?:it|this|that|the (?:project|installation|system|job|service|visit)) (?:cost|price|come to)|what (?:will|would|could|might) (?:the )?(?:cost|price|total|amount) (?:be|of|for)|pricing|diagnostic fee|is there a fee|too expensive|cost too much|ballpark|rough (price|cost|estimate)|approximate (price|cost|estimate)|price estimate|cost estimate)\b/i.test(
       t
     ) || /\b(hourly|per hour|flat (rate|fee)|lump sum)\b/i.test(t)
@@ -132,6 +133,7 @@ export function buildPricingApproachAnswer(
     /\bfor the (full )?job\b/.test(blob);
 
   const scoped = scopedPricing(business);
+  if (asksRecurringPrice(latestUserMessage)) return scoped.recurring || "I don’t have verified plan pricing to share.";
   if (asksVisitPrice(latestUserMessage) && scoped.visit) return scoped.visit;
   const rules = scoped.service ? [scoped.service, separateVisitFee(business)].filter(Boolean).join(" ") : "";
   if (!rules && scoped.visit) {

@@ -39,13 +39,16 @@ const noisyPricing = createBusinessProfile({
   pricingRules: 'Monthly subscription plans start at $49/month. We also have a subscription plan starting from $49 per month. We charge an $85 on-site estimation fee. The $85 fee is waived if you proceed. Installation cost varies by system size and site conditions; an exact installation quote is provided only after an official on-site visit or site assessment. Installation cost can be provided only after a personal visit. The job actual cost will be provided after a personal on-site visit and a formal estimate.',
 });
 const cleanPricing = scopedPricing(noisyPricing);
-assert.equal((cleanPricing.service.match(/\$49/g) || []).length, 1, 'Repeated monthly price should be shown once');
+assert.equal((cleanPricing.recurring.match(/\$49/g) || []).length, 1, 'Repeated monthly price should be shown once');
 assert.equal((cleanPricing.visit.match(/\$85/g) || []).length, 1, 'Repeated visit fee should be shown once');
 assert.doesNotMatch(cleanPricing.service, /\$85/, 'Estimation fees must stay separate from service pricing');
 assert.match(cleanPricing.visit, /system size and site conditions/i, 'Keep the main project cost factors');
 assert.match(cleanPricing.visit, /exact installation quote/i, 'Keep the assessment step for the quote');
 assert.match(cleanPricing.visit, /waived if you proceed/i, 'Preserve the visit fee waiver');
 assert.equal((cleanPricing.visit.match(/Installation cost|actual cost/gi) || []).length, 1, 'Remove repeated total-price caveats');
+assert.doesNotMatch(buildIntentAwarePriceAnswer(state, noisyPricing, 'How much will installation cost?'), /\$49/);
+assert.match(buildIntentAwarePriceAnswer(state, noisyPricing, 'How much is the subscription?'), /\$49/);
+assert.doesNotMatch(buildIntentAwarePriceAnswer(state, noisyPricing, 'How much is the subscription?'), /\$85/);
 console.log('PASS — accumulated owner rules and visit-fee pricing scope');
 
 import { buildGeneralDurationFallback, generateSalesReply, removeRepeatedPendingLeadAsk } from '../src/lib/salesChat';
@@ -93,6 +96,43 @@ async function run() {
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   process.env.LEAD_HANDOFF_DRY_RUN = 'true';
   try {
+    const replayBusiness = mergeOwnerProfileUpdate(
+      createBusinessProfile({
+        ...business,
+        website: 'https://solar-replay.example.test',
+        services: ['Residential solar installation'],
+        leadQuestions: [],
+        ownerLeadQuestions: [],
+        pricingRules: 'We charge a $45 estimation visit fee. It is waived if you proceed with our services.',
+      }),
+      { pricingRules: 'Monthly solar maintenance subscriptions start at $49/month.' },
+    );
+    const replayMessages: Parameters<typeof generateSalesReply>[1] = [];
+    let replayState = createInitialSalesState({ conversationId: 'conv_solar_original_replay' });
+    async function replayTurn(content: string) {
+      replayMessages.push({ role: 'user', content });
+      const turn = await generateSalesReply(replayBusiness, replayMessages, replayState);
+      replayState = turn.salesState;
+      replayMessages.push({ role: 'assistant', content: turn.reply });
+      return turn.reply;
+    }
+    assert.match(await replayTurn('I want to install solar panel at my home'), /first name/i);
+    const installation = await replayTurn('how much will it cost?');
+    assert.match(installation, /\$45/);
+    assert.doesNotMatch(installation, /\$49|subscription|first name/i);
+    assert.match(await replayTurn('ok. when can you come/'), /confirm/i);
+    assert.match(await replayTurn('ok. so what now>'), /team can follow up/i);
+    assert.doesNotMatch(replayMessages.at(-1)!.content, /great project/i);
+    assert.match(await replayTurn('UTK'), /phone number/i);
+    assert.doesNotMatch(replayMessages.at(-1)!.content, /\$45|\$49/);
+    assert.match(await replayTurn('2025550147'), /address/i);
+    const handoff = await replayTurn('1500 Meril Street, Dallas TX 75201');
+    assert.equal(replayState.leadDeliveryStatus, 'SENT');
+    assert.doesNotMatch(handoff, /\?|\$45|\$49|subscription/i);
+    const subscription = await replayTurn('How much is the subscription?');
+    assert.match(subscription, /\$49/);
+    assert.doesNotMatch(subscription, /\$45/);
+
     const websiteProfile = createBusinessProfile({
       website:'https://scraped-business.test', businessName:'Website Business',
       tagline:'Website tagline', phone:'2145550100', email:'office@example.test',

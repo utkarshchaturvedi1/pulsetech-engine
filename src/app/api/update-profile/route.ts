@@ -70,6 +70,9 @@ export async function POST(request: NextRequest) {
 
     const current = base || (clientProfile as BusinessProfile);
     const result = await applyOwnerFeedbackToProfile(current, feedback);
+    if (result.needsConfirmation) {
+      return NextResponse.json({ profile: current, reply: result.reply, changes: [], persisted: false });
+    }
     const commit = await commitSharedProfile(demoId, result.profile, stored ? stored.durableVersion || "" : undefined);
     const changes = summarizeOwnerProfileChanges(current, commit.demo.profile);
     const reply = commit.persisted

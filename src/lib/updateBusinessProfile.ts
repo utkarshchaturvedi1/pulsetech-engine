@@ -12,13 +12,45 @@ function openaiClient() {
   return new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60000 });
 }
 
+function visitFeeAmounts(text?: string): string[] {
+  const fees = new Set<string>();
+  for (const clause of (typeof text === "string" ? text : "").split(/(?<=[.!?])\s+|[;\n]+/)) {
+    if (!/\b(?:visit(?:s|ing)?|on[- ]site|call[- ]?out|diagnostic)\b/i.test(clause) ||
+        !/\b(?:fee|charge|charges|cost|costs|pay)\b/i.test(clause) ||
+        /\b(?:subscription|per month|monthly)\b|\/month/i.test(clause)) continue;
+    for (const amount of clause.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)/g)) {
+      fees.add(amount[1].replace(/,/g, "").replace(/\.0+$/, ""));
+    }
+  }
+  return [...fees];
+}
+
 export async function applyOwnerFeedbackToProfile(
   business: BusinessProfile,
   feedback: string
-): Promise<{ profile: BusinessProfile; reply: string; changes: string[] }> {
+): Promise<{ profile: BusinessProfile; reply: string; changes: string[]; needsConfirmation?: boolean }> {
   // A standalone plan price is business knowledge and needs no model interpretation.
   // Leave corrections, bundled instructions and requests to ask questions on the model path.
   const declaration = feedback.trim();
+  const existingVisitFees = [...new Set([
+    ...visitFeeAmounts(business.pricingRules),
+    ...visitFeeAmounts(business.systemPrompt),
+  ])];
+  const isExplicitVisitFeeUpdate = /\b(?:update|change|correct|replace|set|remove|delete)\b/i.test(declaration);
+  function confirmVisitFee(amount: string) {
+    const savedFees = existingVisitFees.map(fee => "$" + fee).join(" and ");
+    return {
+      profile: business,
+      changes: [],
+      needsConfirmation: true,
+      reply: `I already have ${savedFees} saved for visit fees. Would you like to update the existing information to $${amount}? Use “See what Peter knows” below to review it. If so, tell me “Update the existing visit fee to $${amount}.”`,
+    };
+  }
+  const requestedVisitFee = visitFeeAmounts(declaration).find(amount => existingVisitFees.some(saved => saved !== amount));
+  if (requestedVisitFee && !isExplicitVisitFeeUpdate) {
+    return confirmVisitFee(requestedVisitFee);
+  }
+
   if (
     /^we (?:also )?(?:have|offer|provide) (?:a |an |our )?[^.!?\n]{0,100}\b(?:subscription|membership|maintenance plan)\b[^.!?\n]{0,100}\$\s?\d+(?:\.\d{2})?(?:\s*(?:per month|\/month|monthly))?\.?$/i.test(declaration) &&
     !/\b(?:ask|confirm|instead|replace|change|remove|but|and)\b/i.test(declaration)
@@ -107,6 +139,15 @@ Rules:
     delete safePatch.removeValues;
   }
   const profile = mergeOwnerProfileUpdate(business, safePatch);
+  const resultingFees = [...new Set([
+    ...visitFeeAmounts(profile.pricingRules),
+    ...visitFeeAmounts(profile.systemPrompt),
+  ])];
+  const addedFee = resultingFees.find(amount => !existingVisitFees.includes(amount));
+  if (existingVisitFees.length && addedFee &&
+      (!isExplicitVisitFeeUpdate || resultingFees.some(amount => existingVisitFees.includes(amount)))) {
+    return confirmVisitFee(addedFee);
+  }
   const changes = summarizeOwnerProfileChanges(business, profile);
   const reply =
     data.reply?.trim() ||

@@ -180,6 +180,17 @@ async function run() {
     assert.match(closed.reply, /reach out/i);
     assert.doesNotMatch(closed.reply, /\?/);
 
+    const existingVisit = createBusinessProfile({
+      pricingRules: 'We charge $85 estimation charges while visiting. A subscription costs $49/month.',
+    });
+    const conflict = await saveOwnerFeedback(existingVisit, 'We charge a $49 on-site estimation fee for visits.');
+    assert.equal(conflict.needsConfirmation, true);
+    assert.equal(conflict.profile.pricingRules, existingVisit.pricingRules);
+    assert.match(conflict.reply, /already have \$85 saved/i);
+    assert.match(conflict.reply, /See what Peter knows/i);
+    const planOnly = await saveOwnerFeedback(existingVisit, 'We also offer a subscription plan from $59 per month.');
+    assert.equal(planOnly.needsConfirmation, undefined);
+
     const websiteProfile = createBusinessProfile({
       website:'https://scraped-business.test', businessName:'Website Business',
       tagline:'Website tagline', phone:'2145550100', email:'office@example.test',

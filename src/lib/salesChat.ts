@@ -24,7 +24,7 @@ import {
   visitorRequestsBusinessPhone,
 } from "./salesController";
 import { SalesState } from "./salesState";
-import { isRecurringPlanOffer, assistantPromptedOwnerQuestion, explicitOwnerAnswer, ownerQuestionClarification, ownerQuestionReply, ownerRequiredQuestions, ownerQuestionParts, replyNeedsOwnerClarification } from "./ownerQuestions";
+import { declinedPhotoRequest, isRecurringPlanOffer, assistantPromptedOwnerQuestion, explicitOwnerAnswer, ownerQuestionClarification, ownerQuestionReply, ownerRequiredQuestions, ownerQuestionParts, replyNeedsOwnerClarification } from "./ownerQuestions";
 import { asksRecurringPrice, asksVisitPrice, scopedPricing, feeOnlyPriceReply } from "./pricingScope";
 import { buildIntentAwarePriceAnswer, buildPostContactPriceReply, buildPostContactNextStepReply, normalizePreContactPriceReply, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE, PRE_CONTACT_ASK_ADDRESS } from "./salesConversation";
 import { detectVisitPreferenceRequest, extractPreferredVisitTimeFromText, messageAsksPricingOrBilling } from "./schedulingPolicy";
@@ -336,7 +336,8 @@ export async function generateSalesReply(
   const priceInput = durationQuestion ? answer.replace(/\bhow much time\b/gi, "how long") : answer;
   const priceTurn = messageAsksPricingOrBilling(priceInput) || asksVisitPrice(priceInput);
   if (alreadyScheduled && ownerQuestionCompletedThisTurn && ownerAnswerVerified && !ownerAsk &&
-      /^(?:yes|no|yep|nope|yeah|sure|yes please)[.!]?$/i.test(answer)) {
+      (/^(?:yes|no|yep|nope|yeah|sure|yes please)[.!]?$/i.test(answer) ||
+        (pending && declinedPhotoRequest(pending, answer)))) {
     deterministicHandoffReply = "Thanks, that’s all I need. The team will follow up.";
   }
   const completeLead = Boolean(

@@ -198,6 +198,20 @@ async function run() {
     const planOnly = await saveOwnerFeedback(existingVisit, 'We also offer a subscription plan from $59 per month.');
     assert.equal(planOnly.needsConfirmation, undefined);
 
+    const photoQuestion = 'If possible, please attach up to three photos of the issue or affected area for our team to review?';
+    const photoBusiness = { ...business, leadQuestions: [photoQuestion], ownerLeadQuestions: [photoQuestion] };
+    const photoState = secured();
+    photoState.leadDeliveryStatus = 'SENT';
+    photoState.pendingOwnerQuestion = photoQuestion;
+    photoState.requiredOwnerQuestions = [photoQuestion];
+    const declinedPhoto = await generateSalesReply(photoBusiness, [
+      { role: 'assistant', content: photoQuestion },
+      { role: 'user', content: 'I don’t have any photos.' },
+    ], photoState);
+    assert.equal(declinedPhoto.salesState.ownerQuestionAnswers[photoQuestion], 'I don’t have any photos.');
+    assert.match(declinedPhoto.reply, /that.s all I need/i);
+    assert.doesNotMatch(declinedPhoto.reply, /\?/);
+
     const websiteProfile = createBusinessProfile({
       website:'https://scraped-business.test', businessName:'Website Business',
       tagline:'Website tagline', phone:'2145550100', email:'office@example.test',

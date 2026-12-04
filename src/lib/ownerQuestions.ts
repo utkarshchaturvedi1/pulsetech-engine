@@ -327,10 +327,16 @@ export function replyNeedsOwnerClarification(question: string, reply: string): b
   return /\?/.test(text) || ambiguousYesNo;
 }
 
+export function declinedPhotoRequest(question: string, reply: string): boolean {
+  return /\b(?:upload|attach|share|send|provide)\b.*\b(?:photos?|pictures?|images?)\b/i.test(question) &&
+    /^(?:no(?:[, ]+thanks)?|(?:i|we) (?:don['’]t|do not) have (?:any )?(?:photos?|pictures?|images?)|(?:i|we) (?:can['’]t|cannot) (?:upload|attach|share|send|provide)(?: (?:any )?(?:photos?|pictures?|images?))?)[.!]?$/i.test(reply.trim());
+}
+
 /** Narrow, explicit answers that do not require a remote classifier. */
 export function explicitOwnerAnswer(question: string, reply: string): boolean {
   const text = reply.trim();
   if (!text) return false;
+  if (declinedPhotoRequest(question, text)) return true;
   if (/\b(prefer not to answer|do not want to answer|don'?t want to answer|rather not say)\b/i.test(text)) return true;
   if (eitherOrOptions(question)) return recognizedEitherOrAnswer(question, text) !== null;
   if (isPriceOnlyMessage(text)) return false;

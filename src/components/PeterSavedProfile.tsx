@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BusinessProfile } from "../types/business";
 import { savedProfileEntries, type SavedProfileEntry } from "../lib/savedProfileEntries";
 
@@ -13,6 +13,8 @@ export default function PeterSavedProfile({ profile, demoId, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  const [hasMore, setHasMore] = useState(true);
   const entries = savedProfileEntries(profile);
   const groups = new Map<string, SavedProfileEntry[]>();
   for (const entry of entries) {
@@ -60,7 +62,8 @@ export default function PeterSavedProfile({ profile, demoId, onSaved }: {
           </div>
         )}
       </div>}
-      <div className="max-h-80 overflow-y-auto border-t border-slate-100 p-4">
+      <div ref={listRef} className="max-h-80 overflow-y-auto border-t border-slate-100 p-4"
+        onScroll={({ currentTarget }) => setHasMore(currentTarget.scrollTop + currentTarget.clientHeight < currentTarget.scrollHeight - 2)}>
         <p className="mb-3 font-semibold">{profile.businessName} · {profile.website}</p>
         {!profile.leadNotificationEmail && <p>Lead-alert email isn’t set.</p>}
         {!profile.leadNotificationPhone && <p>Lead-alert mobile isn’t set.</p>}
@@ -79,6 +82,17 @@ export default function PeterSavedProfile({ profile, demoId, onSaved }: {
           </section>
         ))}
       </div>
+      {hasMore && <div className="flex justify-center border-t border-slate-100 py-2">
+        <button type="button" className="rounded-full px-3 py-2 font-semibold text-blue-700 hover:bg-blue-50"
+          onClick={() => {
+            const list = listRef.current;
+            if (!list) return;
+            list.scrollTop += Math.max(1, list.clientHeight - 28);
+            setHasMore(list.scrollTop + list.clientHeight < list.scrollHeight - 2);
+          }}>
+          <span aria-hidden="true">↓</span> Scroll for more
+        </button>
+      </div>}
     </details>
   );
 }

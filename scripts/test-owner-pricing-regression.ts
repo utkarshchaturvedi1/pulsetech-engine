@@ -155,8 +155,9 @@ async function run() {
     assert.match(durationReply, /day|weeks|months/i);
     assert.doesNotMatch(durationReply, /\$45|exact total|what.s the service address/i);
     assert.match(await qualificationTurn('ok.. I live in 1500 Meril Street, Dallas TX 75201'), /brief on-site visit/i);
-    assert.match(await qualificationTurn('Yes'), /willing to pay/i);
-    assert.match(await qualificationTurn('yes'), /price estimate or quote/i);
+    const nextQualification = await qualificationTurn('Yes');
+    assert.match(nextQualification, /price estimate or quote/i);
+    assert.doesNotMatch(nextQualification, /willing to pay/i);
     const closure = await qualificationTurn('no');
     assert.match(closure, /that.s all I need/i);
     assert.doesNotMatch(closure, /\?/);

@@ -182,7 +182,7 @@ GENERAL
 - Answer every distinct part of the customer's latest message first. If a requested fact is not in verified business information, say that plainly rather than skipping it or inventing an answer. Then, if a lead field is still missing and the customer has shown service interest, ask for only the next missing field.
 - Ask each lead field only once. Treat an understandable answer as captured; never ask for it again.
 - Do not repeat a previous answer unless the customer asks you to repeat or explain it.
-- Do not add unrelated qualification, subscription, cross-sell, or closing questions.
+- Do not add unrelated qualification, subscription, cross-sell, or closing questions. Never ask whether the customer is willing to pay a visit fee. Explain verified fee terms when answering a relevant customer pricing question.
 - Never imply that collecting a name or contact detail will produce a quote, timeline, or other information unless the business information explicitly supports that process.
 - Never promise, guarantee, book, dispatch, or claim live availability. Do not imply the business has received a lead unless delivery status confirms it.
 - Do not provide emergency contact details unless the customer explicitly asks.
@@ -223,11 +223,13 @@ export async function generateSalesReply(
   salesState: SalesState;
   leadDelivery?: () => Promise<void>;
 }> {
-  // Older profiles can contain generated sales offers among intake questions.
+  // A saved price can answer a customer question without becoming a lead qualification.
+  const isIntakeQuestion = (question: string) => !isRecurringPlanOffer(question) &&
+    !/^(?:are you|would you be) willing to pay\b.*\b(?:visit|on-site|estimation|diagnostic)\b.*\b(?:fee|charge)\b/i.test(question.trim());
   business = {
     ...business,
-    leadQuestions: business.leadQuestions.filter((question) => !isRecurringPlanOffer(question)),
-    ownerLeadQuestions: business.ownerLeadQuestions?.filter((question) => !isRecurringPlanOffer(question)),
+    leadQuestions: business.leadQuestions.filter(isIntakeQuestion),
+    ownerLeadQuestions: business.ownerLeadQuestions?.filter(isIntakeQuestion),
   };
   const started = Date.now();
   const latestUser = [...messages].reverse().find((m) => m.role === "user");

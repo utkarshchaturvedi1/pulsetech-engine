@@ -15,7 +15,7 @@ function openaiClient() {
 function visitFeeAmounts(text?: string): string[] {
   const fees = new Set<string>();
   for (const clause of (typeof text === "string" ? text : "").split(/(?<=[.!?])\s+|[;\n]+/)) {
-    if (!/\b(?:visit(?:s|ing)?|on[- ]site|call[- ]?out|diagnostic)\b/i.test(clause) ||
+    if (!/\b(?:visit(?:s|ing)?|on[- ]site|call[- ]?out|diagnostic|estimation (?:fees?|charges?))\b/i.test(clause) ||
         !/\b(?:fee|charge|charges|cost|costs|pay)\b/i.test(clause) ||
         /\b(?:subscription|per month|monthly)\b|\/month/i.test(clause)) continue;
     for (const amount of clause.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)/g)) {
@@ -50,6 +50,16 @@ export async function applyOwnerFeedbackToProfile(
   if (requestedVisitFee && !isExplicitVisitFeeUpdate) {
     return confirmVisitFee(requestedVisitFee);
   }
+  const repeatFee = /^(?:we charge|(?:our |the )?(?:visit fee|estimation charges?) (?:is|are))\s+\$\s?(\d[\d,]*(?:\.\d{2})?)(?:\s+(?:estimation (?:fees?|charges?)|(?:for (?:a |the )?)?visit(?:ing)?(?: fees?| charges?)?))?\.?$/i.exec(declaration);
+  if (repeatFee && visitFeeAmounts(declaration).length && existingVisitFees.includes(repeatFee[1].replace(/,/g, "").replace(/\.0+$/, ""))) {
+    return {
+      profile: business,
+      changes: [],
+      needsConfirmation: true,
+      reply: `I already have that visit fee saved. Use “See what Peter knows” below to review it.`,
+    };
+  }
+
 
   if (
     /^we (?:also )?(?:have|offer|provide) (?:a |an |our )?[^.!?\n]{0,100}\b(?:subscription|membership|maintenance plan)\b[^.!?\n]{0,100}\$\s?\d+(?:\.\d{2})?(?:\s*(?:per month|\/month|monthly))?\.?$/i.test(declaration) &&

@@ -188,6 +188,13 @@ async function run() {
     assert.equal(conflict.profile.pricingRules, existingVisit.pricingRules);
     assert.match(conflict.reply, /already have \$85 saved/i);
     assert.match(conflict.reply, /See what Peter knows/i);
+    const repeatEstimation = await saveOwnerFeedback(existingVisit, 'we charge $85 estimation charges.');
+    assert.match(repeatEstimation.reply, /already have that visit fee saved/i);
+    assert.equal(repeatEstimation.needsConfirmation, true);
+    const duplicateFees = { ...existingVisit, pricingRules: existingVisit.pricingRules + '\nWe charge a $49 on-site estimation fee for visits.' };
+    const ambiguousEstimation = await saveOwnerFeedback(duplicateFees, 'we charge $85 estimation charges.');
+    assert.match(ambiguousEstimation.reply, /\$85 and \$49/);
+    assert.equal(ambiguousEstimation.profile, duplicateFees);
     const planOnly = await saveOwnerFeedback(existingVisit, 'We also offer a subscription plan from $59 per month.');
     assert.equal(planOnly.needsConfirmation, undefined);
 

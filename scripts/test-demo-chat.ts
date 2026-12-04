@@ -4216,6 +4216,10 @@ function testCrossBusinessBallparkFollowUp() {
     [{ role: "user", content: solarOpening }],
     solarBusiness
   );
+  assert(
+    buildEmpatheticNameAsk("I have a clogged kitchen sink.").includes("dealing with a clogged kitchen sink."),
+    "The name prompt must restate a first-person problem naturally"
+  );
   const solarNameAsk = buildEmpatheticNameAsk(solarOpening, solarBusiness);
   const solarPriceQuestion = "How much will it cost and how much can I save?";
   const afterSolarPriceQuestion = updateSalesStateFromTurn(

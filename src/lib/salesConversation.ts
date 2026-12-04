@@ -154,9 +154,10 @@ export function buildEmpatheticNameAsk(
   switch (tone) {
     case "PROBLEM": {
       // Keep the name ask to one question; avoid "and ... ?" compound patterns.
+      const problem = brief?.replace(/^(?:i|we) (?:have got|have) /i, "");
       const safeBrief =
-        brief && !/\band\b/i.test(brief) && brief.split(/\s+/).length <= 8
-          ? brief
+        problem && !/\band\b|^(?:i|we|you)\b/i.test(problem) && problem.split(/\s+/).length <= 8
+          ? problem
           : null;
       ack = safeBrief
         ? `I'm sorry you're dealing with ${safeBrief}. We can help.`

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import PulseTechEngineChat from "./PulseTechEngineChat";
+import PeterSavedProfile from "./PeterSavedProfile";
 import CustomerAI from "./CustomerAI";
 import VoiceDemoCard from "./VoiceDemoCard";
 import { BusinessProfile } from "../types/business";
@@ -18,22 +19,6 @@ type DemoWorkspaceProps = {
 
 const PETER_AVATAR = PULSETECH_CHAT_ICON;
 const PULSETECH_LOGO = "/branding/pulsetech-logo-color.svg";
-
-async function persistDemo(id: string, profile: BusinessProfile) {
-  saveDemoLocal({ id, profile, updatedAt: new Date().toISOString() });
-  try {
-    const response = await fetch("/api/demo/" + encodeURIComponent(id), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ profile }),
-    });
-    if (!response.ok) {
-      console.error("[demo] shared profile save failed", response.status);
-    }
-  } catch {
-    console.error("[demo] shared profile save failed");
-  }
-}
 
 function BrandLogo() {
   return <img src={PULSETECH_LOGO} alt="PulseTech Labs" className="pt-logo" />;
@@ -75,7 +60,7 @@ export default function DemoWorkspace({
   const handleProfileUpdate = useCallback(
     (profile: BusinessProfile) => {
       setBusiness(profile);
-      void persistDemo(resolvedDemoId, profile);
+      saveDemoLocal({ id: resolvedDemoId, profile, updatedAt: new Date().toISOString() });
     },
     [resolvedDemoId]
   );
@@ -157,6 +142,7 @@ export default function DemoWorkspace({
                     demoId={resolvedDemoId}
                     skipAnalysis
                     onProfileUpdate={handleProfileUpdate}
+                    savedProfileHref="#saved-with-peter"
                     className="h-full min-h-0 min-w-0 w-full"
                   />
                 </div>
@@ -201,6 +187,7 @@ export default function DemoWorkspace({
           >
             <VoiceDemoCard demoId={resolvedDemoId} />
           </div>
+          <PeterSavedProfile profile={business} demoId={resolvedDemoId} onSaved={handleProfileUpdate} />
         </div>
       </div>
     </div>

@@ -7,6 +7,12 @@ const DESCRIPTION_ANSWER = /\b(?:i|we)\s+(?:need|want|would like)\s+(?:to\s+)?(?
 const YES_NO_QUESTION = /^(?:do|does|did|is|are|was|were|have|has|will|would)\b/i;
 const BARE_YES_NO = /^(?:yes|no|yep|nope|yeah|sure|yes please)[.!]?$/i;
 
+/** An offer to buy a recurring plan is separate from service intake. */
+export function isRecurringPlanOffer(question: string): boolean {
+  return /\b(?:subscription|membership|maintenance plan)\b/i.test(question) &&
+    /^(?:are you interested in|would you (?:be interested in|like to (?:learn|hear|sign up|subscribe|enroll)|like (?:to add|our|a))|do you want (?:to|our|a))\b/i.test(question.trim());
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -66,6 +72,7 @@ export function ownerQuestionParts(question: string): string[] {
 
 function eitherOrOptions(question: string): string[] | null {
   if (!/\b(?:is|are|do|does|did|was|were)\b/i.test(question)) return null;
+  if (/^(?:do|did) you (?:already )?have\b.*\b(?:estimate or (?:a )?quote|quote or (?:an? )?estimate)\b/i.test(question)) return null;
   const cleaned = question.replace(/[?]+$/g, "").trim();
   const orAt = cleaned.toLowerCase().lastIndexOf(" or ");
   if (orAt < 0) return null;
@@ -320,14 +327,21 @@ export function replyNeedsOwnerClarification(question: string, reply: string): b
   return /\?/.test(text) || ambiguousYesNo;
 }
 
+export function declinedPhotoRequest(question: string, reply: string): boolean {
+  return /\b(?:upload|attach|share|send|provide)\b.*\b(?:photos?|pictures?|images?)\b/i.test(question) &&
+    /^(?:no(?:[, ]+thanks)?|(?:i|we) (?:don['’]t|do not) have (?:any )?(?:photos?|pictures?|images?)|(?:i|we) (?:can['’]t|cannot) (?:upload|attach|share|send|provide)(?: (?:any )?(?:photos?|pictures?|images?))?)[.!]?$/i.test(reply.trim());
+}
+
 /** Narrow, explicit answers that do not require a remote classifier. */
 export function explicitOwnerAnswer(question: string, reply: string): boolean {
   const text = reply.trim();
   if (!text) return false;
+  if (declinedPhotoRequest(question, text)) return true;
   if (/\b(prefer not to answer|do not want to answer|don'?t want to answer|rather not say)\b/i.test(text)) return true;
   if (eitherOrOptions(question)) return recognizedEitherOrAnswer(question, text) !== null;
   if (isPriceOnlyMessage(text)) return false;
-  if (YES_NO_QUESTION.test(question.trim()) && (BARE_YES_NO.test(text) || bareYesNoSentence(text) || restatesYesNo(question, text) || sentenceList(text).some(isCompoundNegativeSentence))) return true;
+  const beginsWithDirectYesNo = /^(?:yes|no|yep|nope|yeah|sure)\s*[,.:]\s*\S/i.test(text) && !/[?]/.test(text);
+  if (YES_NO_QUESTION.test(question.trim()) && (BARE_YES_NO.test(text) || beginsWithDirectYesNo || bareYesNoSentence(text) || restatesYesNo(question, text) || sentenceList(text).some(isCompoundNegativeSentence))) return true;
   const descriptionQuestion = /\b(?:describe|what)\b.*\b(?:problem|project|work|service|help)\b/i.test(question);
   return descriptionQuestion && clausesOf(text).some((clause) => !PRICE_CLAUSE.test(clause) && DESCRIPTION_ANSWER.test(clause));
 }

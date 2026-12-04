@@ -4,7 +4,7 @@ import {
   verifiedPricingRulesText,
 } from "./businessProfile";
 import type { SalesState } from "./salesState";
-import { asksVisitPrice, scopedPricing, separateVisitFee } from "./pricingScope";
+import { asksRecurringPrice, asksVisitPrice, scopedPricing, separateVisitFee } from "./pricingScope";
 
 export const PRE_CONTACT_ASK_FIRST_NAME = "What's your first name?";
 export const PRE_CONTACT_ASK_PHONE =
@@ -154,9 +154,10 @@ export function buildEmpatheticNameAsk(
   switch (tone) {
     case "PROBLEM": {
       // Keep the name ask to one question; avoid "and ... ?" compound patterns.
+      const problem = brief?.replace(/^(?:i|we) (?:have got|have) /i, "");
       const safeBrief =
-        brief && !/\band\b/i.test(brief) && brief.split(/\s+/).length <= 8
-          ? brief
+        problem && !/\band\b|^(?:i|we|you)\b/i.test(problem) && problem.split(/\s+/).length <= 8
+          ? problem
           : null;
       ack = safeBrief
         ? `I'm sorry you're dealing with ${safeBrief}. We can help.`
@@ -372,7 +373,8 @@ export function buildIntentAwarePriceAnswer(
   const tone = needToneFromState(state, business);
   // Only non-empty string pricingRules are customer-facing verified text.
   // Structured/non-string shapes fall through to truthful no-invented-price.
-  const { visit, service } = scopedPricing(business);
+  const { visit, service, recurring } = scopedPricing(business);
+  if (asksRecurringPrice(latestUserMessage)) return recurring || "I don’t have verified plan pricing to share.";
   if (asksVisitPrice(latestUserMessage) && visit) return visit;
   if (service) return [service, separateVisitFee(business)].filter(Boolean).join(" ");
 
@@ -412,13 +414,11 @@ export function buildTimeWithoutAgreementReply(
   state: SalesState,
   business: BusinessProfile
 ): string {
-  const tone = needToneFromState(state, business);
-  const step = nextStepArticleNoun(business, tone);
   const timing = state.preferredTiming?.trim();
   if (timing) {
-    return `I can note ${timing} as a preferred time. Would you like to arrange ${step}?`;
+    return `I can't confirm availability for ${timing}. The team needs to verify the schedule before a visit can be set.`;
   }
-  return buildPostContactNextStepReply(state, business);
+  return "I can't see the team's live schedule, so I can't confirm a visit time here.";
 }
 
 export function resolveWarmPreContactReply(

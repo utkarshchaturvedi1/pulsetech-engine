@@ -22,23 +22,23 @@ const PETER_AVATAR = PULSETECH_CHAT_ICON;
 const PULSETECH_LOGO = "/branding/pulsetech-logo-color.svg";
 
 function DemoAccountAction({ demoId }: { demoId: string }) {
-  const [signedIn, setSignedIn] = useState(false);
+  const authConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const [signedIn, setSignedIn] = useState<boolean | null>(authConfigured ? null : false);
   useEffect(() => {
-    try {
-      const { data: { subscription } } = createClient().auth.onAuthStateChange(
-        (_event, session) => setSignedIn(Boolean(session))
-      );
-      return () => subscription.unsubscribe();
-    } catch {
-      // Public demo access is available without a configured sign-in client.
-    }
-  }, []);
+    if (!authConfigured) return;
+    const { data: { subscription } } = createClient().auth.onAuthStateChange(
+      (_event, session) => setSignedIn(Boolean(session))
+    );
+    return () => subscription.unsubscribe();
+  }, [authConfigured]);
+
+  if (signedIn === null) return null;
 
   return (
     <div className="pt-demo-account-actions">
       {signedIn
         ? <Link href="/client" className="pt-demo-dashboard-link">Open dashboard</Link>
-        : <Link href={`/login?next=${encodeURIComponent(`/demo?id=${demoId}`)}`} className="pt-demo-login-link">Log-in to save changes &amp; view dashboard</Link>}
+        : <Link href={`/login?next=${encodeURIComponent(`/demo?id=${demoId}`)}`} className="pt-demo-login-link pt-demo-account-link">Log-in to save changes &amp; view dashboard</Link>}
     </div>
   );
 }

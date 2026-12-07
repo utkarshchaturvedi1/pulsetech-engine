@@ -499,7 +499,7 @@ body:has(.pt-demo) {
 }
 
 .pt-voice-demo-disclaimer {
-  margin-top: 0.4rem;
+  margin-top: 0.7rem;
   max-width: 38rem;
   font-size: 0.95rem;
   line-height: 1.55;
@@ -646,7 +646,7 @@ body:has(.pt-demo) {
   flex-wrap: wrap;
   align-items: stretch;
   gap: 0.55rem;
-  margin-top: 0.7rem;
+  margin-top: 0.4rem;
 }
 .pt-demo-account-actions a {
   min-height: 2.5rem;

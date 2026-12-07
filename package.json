@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:inbound-voice": "node --import ./node_modules/tsx/dist/loader.mjs scripts/test-inbound-voice.ts",
     "test:owner-profile-update": "node --import ./node_modules/tsx/dist/loader.mjs scripts/test-owner-profile-update.ts",
+    "test:peter-owner-correction": "node --import ./node_modules/tsx/dist/loader.mjs scripts/test-peter-owner-correction.ts",
     "test:owner-pricing-regression": "node --import ./node_modules/tsx/dist/loader.mjs scripts/test-owner-pricing-regression.ts",
     "test:demo-chat": "node --import ./node_modules/tsx/dist/loader.mjs scripts/test-demo-chat.ts",
     "test:handoff-timing": "node --import ./node_modules/tsx/dist/loader.mjs scripts/test-handoff-timing.ts",

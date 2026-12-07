@@ -776,14 +776,20 @@ export function resolveDeterministicPreContactReply(
     state.leadStatus === "SECURING";
   if (!highIntent || isLeadContactComplete(state)) return null;
 
-  // Let direct customer questions reach the answer objective before form capture.
-  if (asksSubstantiveQuestionBeforeLeadCapture(latestUserMessage || "")) return null;
-
   const missing = missingLeadFields(state);
   const field = missing[0];
   if (field !== "name" && field !== "phone" && field !== "address") {
     return null;
   }
+
+  if (/^(?:(?:ok(?:ay)?|sure)[\s.!?,]*)?(?:so\s+)?(?:what(?:’s|'s| is) next|what now|what happens next|what do i do now)[\s?!.,>]*$/i.test(latestUserMessage?.trim() || "")) {
+    const next = field === "name" ? "What’s your first name?"
+      : field === "phone" ? "What’s the best number to reach you?" : "What’s the service address?";
+    return `I can take your details so the team can follow up and confirm the next step. ${next}`;
+  }
+
+  // Let direct customer questions reach the answer objective before form capture.
+  if (asksSubstantiveQuestionBeforeLeadCapture(latestUserMessage || "")) return null;
 
   let reply = resolveWarmPreContactReply(
     state,
@@ -1645,11 +1651,11 @@ HARD RULES FOR THIS RESPONSE:
 8. Do not provide DIY repair tutorials when the customer wants professional service. Brief safety-while-waiting guidance is allowed only for genuine hazards.
 9. Do not dump the full BusinessProfile or unrelated services.
 10. Sales mode is not technician mode — do not give long technical procedure dumps unless needed for the buying decision.
-11. If customerAgreed is true / objective is CLOSE and delivery is QUEUED or SENT: stop overselling and deliver the truthful handoff message only. Never use "I can't book / can't complete the booking" language. If delivery is not queued or sent, do not say I'll alert, recorded, shared, or that the team will contact them. Do NOT ask "Anything else?" or "One quick question...".
+11. When the customer asks a new question, answer it even if the lead was already delivered. Use the truthful handoff message only for a closing acknowledgment. Never use booking-limit language or claim the request was sent unless delivery is queued or sent.
 12. Prefer preserving the opportunity over forcing lead capture.
 13. For COLLECT_* and UNDERSTAND_NEED: roughly one short sentence + one question.
 14. Never expose internal delivery status. Never claim an appointment is booked.
-15. Do not invent gate, pet, parking, doorman, or access questions. Explicit owner-required questions override this default after name, phone, and service address are captured, and must be completed before handoff.
+15. Do not invent gate, pet, parking, doorman, or access questions. Do not ask extra owner qualification questions; capture only the core lead fields.
 16. If preferredTiming is already established, do NOT keep refining appointment windows into smaller slots. Capture the preference and move on.
 17. Keep the reply concise: normally 1–3 sentences unless the customer explicitly asked for a detailed explanation.
 18. SITE VISIT FEE: mention an owner-provided site-visit fee at most once unless the customer asks about it again. If mentioning it, use a brief neutral line only: "A {fee} site-visit fee applies. The team can explain the details before any visit is confirmed." Never say arrange payment, pay now, or imply the AI collects payment. After a visit-timing question, do not mention the fee at all.
@@ -1717,7 +1723,7 @@ Explain benefit and a logical next step using verified BusinessProfile facts plu
 Do NOT list all services or dump technical procedure details.
 Do NOT invent operational claims, brands, catalogs, prices, warranties, or discounts not in BusinessProfile.
 Do NOT convert general industry knowledge into "we provide / we handle / we coordinate" claims unless BusinessProfile supports them.
-Do not invent access/pet/parking questions. Explicit owner-required questions override this generic default after core contact capture and before handoff.
+Do not invent access/pet/parking questions. Do not ask extra owner qualification questions; capture only the core lead fields.
 Do NOT offer invented timing menus such as next week / 2–4 weeks / later.
 Do not start every sentence with the customer's name.
 Match emotion to the situation — do not use a universal apology.
@@ -1803,7 +1809,7 @@ Do not offer arbitrary future options.`
         : `Lead contact details are captured, but the customer has not agreed to arrange the next step. Give a short, helpful, need-aware explanation, then ask whether they would like to arrange ${business ? nextStepArticleNoun(business) : "the next step"}. Do NOT ask preferred day/time yet. Do not say recorded, shared, I'll alert, or that the team will contact them.`
       : `Name, customer phone, and service address are not all captured yet. Ask exactly ONE question for the next missing field only (${missingLeadFields(state)[0] || "name"}). Do not diagnose, interrogate, or sell the service. Do not ask property type or preferred time. Do not give the business phone number. Do not say the request was recorded or that the team will contact them.`
 }
-Do not invent gate/access/pet/parking questions. Complete explicit owner-required questions before handoff.
+Do not invent gate/access/pet/parking questions. No additional owner questions are needed before handoff.
 Capture the customer's preference for the team — you do not have live scheduling.`;
     }
     case "CLOSE": {

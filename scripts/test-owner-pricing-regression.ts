@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { createBusinessProfile } from '../src/lib/businessProfile';
+import { applyOwnerFeedbackToProfile as saveOwnerFeedback } from '../src/lib/updateBusinessProfile';
 import { mergeOwnerProfileUpdate } from '../src/lib/ownerProfileUpdate';
 import { buildIntentAwarePriceAnswer, PRE_CONTACT_ASK_ADDRESS, PRE_CONTACT_ASK_FIRST_NAME, PRE_CONTACT_ASK_PHONE } from '../src/lib/salesConversation';
-import { feeOnlyPriceReply } from '../src/lib/pricingScope';
+import { feeOnlyPriceReply, scopedPricing } from '../src/lib/pricingScope';
 import { createInitialSalesState } from '../src/lib/salesState';
 
 const business = createBusinessProfile({
@@ -20,15 +21,49 @@ const updated = mergeOwnerProfileUpdate(business, {
 });
 assert(updated.leadQuestions.includes(business.leadQuestions[0]), 'Adding a question must retain previous owner questions');
 assert(updated.systemPrompt.includes(business.systemPrompt), 'Adding a rule must retain previous owner rules');
+const pendingPhoneState = createInitialSalesState();
+pendingPhoneState.lead.name = 'Casey';
+const timeReplyWithRepeatedPhone = 'A typical installation takes 1–3 days. What\'s the best phone number to reach you?';
+const phonePromptHistory = [{ role: 'assistant' as const, content: 'What\'s the best phone number to reach you?' }];
+assert.equal(removeRepeatedPendingLeadAsk(timeReplyWithRepeatedPhone, phonePromptHistory, pendingPhoneState), 'A typical installation takes 1–3 days.');
+const firstNamePromptHistory = [{ role: 'assistant' as const, content: 'What\'s your first name?' }];
+assert.equal(removeRepeatedPendingLeadAsk('A typical installation takes 1–3 days. What\'s your first name?', firstNamePromptHistory, createInitialSalesState()), 'A typical installation takes 1–3 days.');
+console.log('PASS — answer interruptions without repeating an already-pending lead question');
+
 const state = createInitialSalesState();
 state.customerNeed = state.primaryNeed = 'Install equipment in my garage';
 const price = buildIntentAwarePriceAnswer(state, business);
 assert(/total|project|overall/i.test(price), 'Visit fee must not be the entire project-price answer');
 assert(/separate|not the|only/i.test(price), 'Visit fee must be distinguished from the service total');
 assert(/waiv/i.test(price), 'Verified waiver must be preserved');
+const noisyPricing = createBusinessProfile({
+  pricingRules: 'Monthly subscription plans start at $49/month. We also have a subscription plan starting from $49 per month. We charge an $85 on-site estimation fee. The $85 fee is waived if you proceed. Installation cost varies by system size and site conditions; an exact installation quote is provided only after an official on-site visit or site assessment. Installation cost can be provided only after a personal visit. The job actual cost will be provided after a personal on-site visit and a formal estimate.',
+});
+const cleanPricing = scopedPricing(noisyPricing);
+assert.equal((cleanPricing.recurring.match(/\$49/g) || []).length, 1, 'Repeated monthly price should be shown once');
+assert.equal((cleanPricing.visit.match(/\$85/g) || []).length, 1, 'Repeated visit fee should be shown once');
+assert.doesNotMatch(cleanPricing.service, /\$85/, 'Estimation fees must stay separate from service pricing');
+assert.match(cleanPricing.visit, /system size and site conditions/i, 'Keep the main project cost factors');
+assert.match(cleanPricing.visit, /exact installation quote/i, 'Keep the assessment step for the quote');
+assert.match(cleanPricing.visit, /waived if you proceed/i, 'Preserve the visit fee waiver');
+assert.equal((cleanPricing.visit.match(/Installation cost|actual cost/gi) || []).length, 1, 'Remove repeated total-price caveats');
+assert.doesNotMatch(buildIntentAwarePriceAnswer(state, noisyPricing, 'How much will installation cost?'), /\$49/);
+assert.match(buildIntentAwarePriceAnswer(state, noisyPricing, 'How much is the subscription?'), /\$49/);
+assert.doesNotMatch(buildIntentAwarePriceAnswer(state, noisyPricing, 'How much is the subscription?'), /\$85/);
 console.log('PASS — accumulated owner rules and visit-fee pricing scope');
 
-import { generateSalesReply } from '../src/lib/salesChat';
+import { buildGeneralDurationFallback, generateSalesReply, removeRepeatedPendingLeadAsk } from '../src/lib/salesChat';
+const sunrunDurationProfile = createBusinessProfile({
+  website: 'https://www.sunrun.com/solar-panels',
+  businessName: 'Sunrun',
+  services: ['Residential solar panel installation'],
+});
+const sunrunDuration = buildGeneralDurationFallback(sunrunDurationProfile);
+assert.match(sunrunDuration || '', /installation itself usually takes about one day/i);
+assert.match(sunrunDuration || '', /couple of weeks to three months/i);
+assert.match(sunrunDuration || '', /actual timing depends/i);
+assert.equal(buildGeneralDurationFallback(business), null, 'Solar time guidance must not be used for unrelated businesses');
+console.log('PASS — solar timeline fallback is business-scoped, cautious, and based on published Sunrun guidance');
 import { evaluateHandoffReadiness, shouldAttemptLeadHandoff, buildLeadNotificationEmail } from '../src/lib/leadHandoff';
 import { buildPricingApproachAnswer } from '../src/lib/schedulingPolicy';
 import { validateSalesReply, updateSalesStateFromTurn } from '../src/lib/salesController';
@@ -62,6 +97,121 @@ async function run() {
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   process.env.LEAD_HANDOFF_DRY_RUN = 'true';
   try {
+    const { profile: replayBusiness } = await saveOwnerFeedback(
+      createBusinessProfile({
+        ...business,
+        website: 'https://solar-replay.example.test',
+        services: ['Residential solar installation'],
+        leadQuestions: ['Are you interested in our subscription plan that starts at $49/month?'],
+        ownerLeadQuestions: ['Are you interested in our subscription plan that starts at $49/month?'],
+        pricingRules: 'We charge a $45 estimation visit fee. It is waived if you proceed with our services.',
+      }),
+      'We also have a subscription plan for maintainance from $49 per month',
+    );
+    const replayMessages: Parameters<typeof generateSalesReply>[1] = [];
+    let replayState = createInitialSalesState({ conversationId: 'conv_solar_original_replay' });
+    async function replayTurn(content: string) {
+      replayMessages.push({ role: 'user', content });
+      const turn = await generateSalesReply(replayBusiness, replayMessages, replayState);
+      replayState = turn.salesState;
+      replayMessages.push({ role: 'assistant', content: turn.reply });
+      return turn.reply;
+    }
+    assert.match(await replayTurn('I want to install solar panel at my home'), /first name/i);
+    const installation = await replayTurn('how much will it cost?');
+    assert.match(installation, /\$45/);
+    assert.doesNotMatch(installation, /\$49|subscription|first name/i);
+    assert.match(await replayTurn('ok. when can you come/'), /confirm/i);
+    assert.match(await replayTurn('ok. so what now>'), /team can follow up/i);
+    assert.doesNotMatch(replayMessages.at(-1)!.content, /great project/i);
+    assert.match(await replayTurn('UTK'), /phone number/i);
+    assert.doesNotMatch(replayMessages.at(-1)!.content, /\$45|\$49/);
+    assert.match(await replayTurn('2025550147'), /address/i);
+    const handoff = await replayTurn('1500 Meril Street, Dallas TX 75201');
+    assert.equal(replayState.leadDeliveryStatus, 'SENT');
+    assert.doesNotMatch(handoff, /\?|\$45|\$49|subscription/i);
+    const subscription = await replayTurn('How much is the subscription?');
+    assert.match(subscription, /\$49/);
+    assert.doesNotMatch(subscription, /\$45/);
+
+    const quoteQuestion = 'Do you already have a price estimate or quote for solar for this property?';
+    const visitQuestion = 'Are you available for a brief on-site visit so we can provide an accurate installation cost?';
+    const feeQuestion = 'Are you willing to pay an $85 on-site estimation fee, which will be waived if you proceed with our services?';
+    const required = [visitQuestion, feeQuestion, quoteQuestion];
+    const qualificationBusiness = { ...replayBusiness, businessName: 'Sunrun', leadQuestions: required, ownerLeadQuestions: required };
+    let stateWithQuestions = createInitialSalesState({ conversationId: 'conv_original_solar_closure' });
+    const qualificationMessages: Parameters<typeof generateSalesReply>[1] = [];
+    async function qualificationTurn(content: string) {
+      qualificationMessages.push({ role: 'user', content });
+      const turn = await generateSalesReply(qualificationBusiness, qualificationMessages, stateWithQuestions);
+      stateWithQuestions = turn.salesState;
+      qualificationMessages.push({ role: 'assistant', content: turn.reply });
+      return turn.reply;
+    }
+    await qualificationTurn('I want to install solar system at home. how much will it cost>');
+    await qualificationTurn('UTK');
+    await qualificationTurn('2025550147');
+    const durationReply = await qualificationTurn('how much time does it take for complete installation');
+    assert.match(durationReply, /day|weeks|months/i);
+    assert.doesNotMatch(durationReply, /\$45|exact total|what.s the service address/i);
+    assert.match(await qualificationTurn('ok.. I live in 1500 Meril Street, Dallas TX 75201'), /brief on-site visit/i);
+    const nextQualification = await qualificationTurn('Yes');
+    assert.match(nextQualification, /price estimate or quote/i);
+    assert.doesNotMatch(nextQualification, /willing to pay/i);
+    const closure = await qualificationTurn('no');
+    assert.match(closure, /that.s all I need/i);
+    assert.doesNotMatch(closure, /\?/);
+    assert.equal(stateWithQuestions.ownerQuestionAnswers[quoteQuestion]?.toLowerCase(), 'no');
+
+    const closeAfterAddress = await saveOwnerFeedback(qualificationBusiness, 'Close after the address.');
+    assert.deepEqual(closeAfterAddress.profile.ownerLeadQuestions, []);
+    assert.deepEqual(closeAfterAddress.profile.leadQuestions, required);
+    assert.equal(closeAfterAddress.profile.pricingRules, qualificationBusiness.pricingRules);
+    const newLeadState = createInitialSalesState({ conversationId: 'conv_original_close_at_address' });
+    newLeadState.lead.name = 'Casey';
+    newLeadState.lead.phone = '2025550147';
+    newLeadState.customerNeed = newLeadState.primaryNeed = 'Install solar panels';
+    newLeadState.intent = 'HIGH';
+    const closed = await generateSalesReply(closeAfterAddress.profile, [
+      { role: 'assistant', content: "What's the service address?" },
+      { role: 'user', content: '1500 Meril Street, Dallas TX 75201' },
+    ], newLeadState);
+    assert.equal(closed.salesState.leadDeliveryStatus, 'SENT');
+    assert.match(closed.reply, /reach out/i);
+    assert.doesNotMatch(closed.reply, /\?/);
+
+    const existingVisit = createBusinessProfile({
+      pricingRules: 'We charge $85 estimation charges while visiting. A subscription costs $49/month.',
+    });
+    const conflict = await saveOwnerFeedback(existingVisit, 'We charge a $49 on-site estimation fee for visits.');
+    assert.equal(conflict.needsConfirmation, true);
+    assert.equal(conflict.profile.pricingRules, existingVisit.pricingRules);
+    assert.match(conflict.reply, /already have \$85 saved/i);
+    assert.match(conflict.reply, /See what Peter knows/i);
+    const repeatEstimation = await saveOwnerFeedback(existingVisit, 'we charge $85 estimation charges.');
+    assert.match(repeatEstimation.reply, /already have that visit fee saved/i);
+    assert.equal(repeatEstimation.needsConfirmation, true);
+    const duplicateFees = { ...existingVisit, pricingRules: existingVisit.pricingRules + '\nWe charge a $49 on-site estimation fee for visits.' };
+    const ambiguousEstimation = await saveOwnerFeedback(duplicateFees, 'we charge $85 estimation charges.');
+    assert.match(ambiguousEstimation.reply, /\$85 and \$49/);
+    assert.equal(ambiguousEstimation.profile, duplicateFees);
+    const planOnly = await saveOwnerFeedback(existingVisit, 'We also offer a subscription plan from $59 per month.');
+    assert.equal(planOnly.needsConfirmation, undefined);
+
+    const photoQuestion = 'If possible, please attach up to three photos of the issue or affected area for our team to review?';
+    const photoBusiness = { ...business, leadQuestions: [photoQuestion], ownerLeadQuestions: [photoQuestion] };
+    const photoState = secured();
+    photoState.leadDeliveryStatus = 'SENT';
+    photoState.pendingOwnerQuestion = photoQuestion;
+    photoState.requiredOwnerQuestions = [photoQuestion];
+    const declinedPhoto = await generateSalesReply(photoBusiness, [
+      { role: 'assistant', content: photoQuestion },
+      { role: 'user', content: 'I don’t have any photos.' },
+    ], photoState);
+    assert.equal(declinedPhoto.salesState.ownerQuestionAnswers[photoQuestion], 'I don’t have any photos.');
+    assert.match(declinedPhoto.reply, /that.s all I need/i);
+    assert.doesNotMatch(declinedPhoto.reply, /\?/);
+
     const websiteProfile = createBusinessProfile({
       website:'https://scraped-business.test', businessName:'Website Business',
       tagline:'Website tagline', phone:'2145550100', email:'office@example.test',
@@ -130,23 +280,27 @@ async function run() {
     const ownerBusiness={...business,leadQuestions:[...business.leadQuestions,'Is there a parking restriction?'],leadNotificationEmail:'alerts@example.test',leadNotificationPhone:'+12145550199'};
     const s=secured();s.customerAgreed=true;s.preferredTiming='tomorrow morning';
     let result=await generateSalesReply(ownerBusiness,[{role:'user',content:'Please proceed tomorrow morning'}],s);
-    assert.equal(result.reply,ownerBusiness.leadQuestions[0]);assert.equal(result.salesState.leadDeliveryStatus,'NOT_SENT');
-    assert(!evaluateHandoffReadiness(result.salesState).handoffReady);assert(!shouldAttemptLeadHandoff(result.salesState,'inactivity'));
+    assert(result.reply.includes(ownerBusiness.leadQuestions[0]),'owner qualification should follow core lead capture');
+    assert(/shared your request with the team/i.test(result.reply),'complete contact is handed off without waiting for optional timing or qualification');
+    assert.equal(result.salesState.leadDeliveryStatus,'SENT');
+    assert(evaluateHandoffReadiness(result.salesState).handoffReady);
+    assert(!shouldAttemptLeadHandoff(result.salesState,'inactivity'));
     const firstAsk=result.reply;
     result=await generateSalesReply(ownerBusiness,[{role:'assistant',content:firstAsk},{role:'user',content:'How much is the overall cost?'}],result.salesState);
-    assert(result.reply.endsWith(firstAsk));assert.equal(Object.keys(result.salesState.ownerQuestionAnswers).length,0);
+    assert(!/shared your request with the team/i.test(result.reply),'price follow-up must not repeat the handoff');
+    assert(result.reply.includes(ownerBusiness.leadQuestions[0]),'unanswered owner question remains available');
+    assert.equal(Object.keys(result.salesState.ownerQuestionAnswers).length,0);
     const priceReply=result.reply;
     result=await generateSalesReply(ownerBusiness,[{role:'assistant',content:priceReply},{role:'user',content:'No, we do not have dogs'}],result.salesState);
     assert.equal(result.salesState.leadDeliveryStatus,'SENT');
-    assert(/shared your request with the team/i.test(result.reply));
+    assert(!/shared your request with the team/i.test(result.reply),'later owner answers must not repeat the handoff');
     assert(result.reply.includes(ownerBusiness.leadQuestions[1]),'owner qualification should continue after the first alert');
     assert.equal(Object.keys(result.salesState.ownerQuestionAnswers).length,1);
     assert.equal(result.salesState.leadDeliveryStatus,'SENT');
-    assert(buildLeadNotificationEmail(ownerBusiness,result.salesState).text.includes('No, we do not have dogs'),'Owner answers must reach the business');
     assert(!shouldAttemptLeadHandoff(result.salesState,'capture'),'later owner answers must not send a duplicate alert');
     assert(!shouldAttemptLeadHandoff(result.salesState,'closure','Please proceed'));
     const next=synchronizeOwnerQuestions(result.salesState,{...ownerBusiness,leadQuestions:[...ownerBusiness.leadQuestions,'Is approval from the property owner needed?']});
-    assert(!evaluateHandoffReadiness({...next,leadDeliveryStatus:'NOT_SENT'}).handoffReady);
+    assert(evaluateHandoffReadiness({...next,leadDeliveryStatus:'NOT_SENT'}).handoffReady,'optional owner qualification must not block a complete core lead');
     const yesState=synchronizeOwnerQuestions(secured(),ownerBusiness);ownerQuestionReply(yesState);
     const yesAnswer=updateSalesStateFromTurn(yesState,[{role:'assistant',content:ownerBusiness.leadQuestions[0]},{role:'user',content:'Yes please'}],ownerBusiness);
     assert.equal(yesAnswer.customerAgreed,false,'Qualification yes must not count as appointment agreement');
@@ -186,10 +340,12 @@ async function run() {
     const openState=synchronizeOwnerQuestions(secured(),openQuestionBusiness);
     const openAsk=ownerQuestionReply(openState)!;
     const bare=await generateSalesReply(openQuestionBusiness,[{role:'assistant',content:openAsk},{role:'user',content:'Yes'}],openState);
-    assert.equal(bare.reply,openAsk,'Bare acknowledgement must not complete an open-ended question');
+    assert(bare.reply.includes(openAsk),'Bare acknowledgement must leave the open-ended question unanswered');
+    assert(/shared your request with the team/i.test(bare.reply),'complete core contact is handed off even while optional questions remain');
     assert(!bare.salesState.ownerQuestionAnswers[openAsk]);
     const explicitDescription=await generateSalesReply(openQuestionBusiness,[{role:'assistant',content:openAsk},{role:'user',content:'I want to install new equipment in my garage'}],openState);
-    assert(explicitDescription.reply.includes(firstAsk),'Explicit description must advance even when the remote checker rejects/fails');
+    assert(!explicitDescription.reply.includes(openAsk),'Explicit description must complete the open-ended question');
+    assert(explicitDescription.reply.includes(ownerBusiness.leadQuestions[0]),'Explicit description advances to the next configured question');
     assert(/shared your request with the team/i.test(explicitDescription.reply),'core contact details must be alerted while owner questions continue');
     globalThis.fetch=(async()=>new Response(JSON.stringify({id:'resp_check',object:'response',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:'{"answersQuestion":true}',annotations:[]}]}]}),{status:200,headers:{'Content-Type':'application/json'}})) as typeof fetch;
     const qualified=await generateSalesReply(ownerBusiness,[{role:'assistant',content:firstAsk},{role:'user',content:'There are two, but they stay in the back yard'}],pendingState);
@@ -200,7 +356,7 @@ async function run() {
     for (const reply of ['I want to install a car charger in my garage I bought a new electric car','I need to repair equipment in my workshop']) {
       const described=await generateSalesReply(descriptionBusiness,[{role:'assistant',content:descriptionAsk},{role:'user',content:reply}],descriptionState);
       assert.equal(described.salesState.ownerQuestionAnswers[descriptionAsk],reply,'Verified project description must survive generic service-request filters');
-      assert(described.reply.includes(firstAsk),'Answered project question must advance to the next owner question');
+      assert(described.reply.includes(ownerBusiness.leadQuestions[0]),'Answered project question must advance to the next owner question without repeating the handoff');
       assert.equal(described.salesState.leadDeliveryStatus,'SENT','Remaining owner questions must not block the initial lead alert');
     }
     for (const [question,reply] of [['Which day is access available?','Tomorrow'],['Describe your project.','I prefer not to answer']]) {
@@ -209,14 +365,14 @@ async function run() {
       ownerQuestionReply(contextualState);
       const contextual=await generateSalesReply(contextualBusiness,[{role:'assistant',content:question},{role:'user',content:reply}],contextualState);
       assert.equal(contextual.salesState.ownerQuestionAnswers[question],reply,'Verified timing/refusal must complete the actual question');
-      assert(contextual.reply.includes(firstAsk));
+      assert(contextual.reply.includes(ownerBusiness.leadQuestions[0]),'Answered owner question advances without repeating the handoff');
       assert(/shared your request with the team/i.test(contextual.reply));
       assert.equal(contextual.salesState.leadDeliveryStatus,'SENT');
     }
     const {applyOwnerFeedbackToProfile}=await import('../src/lib/updateBusinessProfile');
     globalThis.fetch=(async()=>new Response(JSON.stringify({id:'resp_owner',object:'response',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({patch:{leadQuestions:['Is parking available?'],systemPrompt:'Ask whether parking is available.'}}),annotations:[]}]}]}),{status:200,headers:{'Content-Type':'application/json'}})) as typeof fetch;
     const ownerUpdate=await applyOwnerFeedbackToProfile(business,'Also check parking availability');
-    assert(ownerUpdate.profile.leadQuestions.includes(firstAsk));assert(ownerUpdate.profile.systemPrompt.includes(business.systemPrompt));
+    assert(ownerUpdate.profile.leadQuestions.includes(ownerBusiness.leadQuestions[0]));assert(ownerUpdate.profile.systemPrompt.includes(business.systemPrompt));
     let modelCalls=0;
     const phoneProfile={...business,phone:'(214) 555-0190',ownerLeadQuestions:[],leadQuestions:[]};
     globalThis.fetch=(async()=>{throw new Error('model unavailable');}) as typeof fetch;
@@ -232,6 +388,7 @@ async function run() {
     const requestedDuringQualification=await generateSalesReply({...phoneProfile,leadQuestions:business.leadQuestions,ownerLeadQuestions:business.leadQuestions},[{role:'user',content:'What is your business phone number?'}],secured());
     assert(requestedDuringQualification.reply.includes(phoneProfile.phone));
     assert(requestedDuringQualification.reply.includes(business.leadQuestions[0]),'A phone request must not discard pending owner qualification');
+    process.env.OPENAI_API_KEY = 'test-api-key';
     const scopedSameSentence = 'The total depends on equipment capacity and installation distance; a $20 diagnostic visit fee applies and is waived if work proceeds. Would you like to arrange a consultation?';
     for (const separator of ['; ', ', ', ' and ', ' but ']) {
       assert.equal(feeOnlyPriceReply(`The total depends on capacity${separator}a $20 diagnostic visit fee applies.`,business,'What is the total?'),false);
@@ -258,6 +415,22 @@ async function run() {
     globalThis.fetch=(async()=>new Response(JSON.stringify({error:{message:'Unavailable'}}),{status:400,headers:{'Content-Type':'application/json'}})) as typeof fetch;
     const failed=await generateSalesReply({...business,leadQuestions:[]},[{role:'user',content:'How much is the full project?'}],secured());
     assert(/depends/.test(failed.reply),'Model failure must still return scoped safe pricing');
+    delete process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = 'test-api-key';
+    let preContactPriceModelCalls = 0;
+    globalThis.fetch = (async () => {
+      preContactPriceModelCalls += 1;
+      throw new Error('model timeout');
+    }) as typeof fetch;
+    const preContactPriceOutage = await generateSalesReply(
+      business,
+      [{ role: 'user', content: 'I want to install equipment at home. How much will it cost?' }],
+      createInitialSalesState()
+    );
+    assert(/total|project/i.test(preContactPriceOutage.reply), 'Pre-contact price questions must answer the unknown project-price question safely');
+    assert(preContactPriceOutage.reply.includes(PRE_CONTACT_ASK_FIRST_NAME), 'Pre-contact price questions must advance lead capture');
+    assert.equal(preContactPriceModelCalls, 0, 'Pre-contact pricing should not wait for a slow model response');
+    delete process.env.OPENAI_API_KEY;
     const checkerRejects = (async () => new Response(JSON.stringify({ id: 'resp_check', object: 'response', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"answersQuestion":true}', annotations: [] }] }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
     const checkerFails = (async () => { throw new Error('checker unavailable'); }) as typeof fetch;
 
@@ -320,7 +493,7 @@ async function run() {
     assert.equal(sink.steps[4].reply, scopeQuestion, `answered property question must advance, got ${sink.steps[4].reply}`);
     assert.equal(sink.steps[4].state.lead.name, 'Alex');
     assert.equal(sink.steps[4].state.leadDeliveryStatus, 'SENT', 'answering a later owner question must not duplicate or reset the lead alert');
-    assert(!evaluateHandoffReadiness(sink.steps[4].state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(sink.steps[4].state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert.equal(sinkBusiness.pricingRules, business.pricingRules);
     assert.equal(sinkBusiness.systemPrompt, business.systemPrompt);
 
@@ -356,7 +529,7 @@ async function run() {
     assert((emergencyFollowUp.state.lead.phone || "").replace(/\D/g, "").includes("5125550198"));
     assert(/400 Main St/i.test(emergencyFollowUp.state.lead.address || ""));
     assert.equal(emergencyFollowUp.state.leadDeliveryStatus, "SENT");
-    assert(!evaluateHandoffReadiness(emergencyFollowUp.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyFollowUp.state, 'inactivity'), 'already-sent lead must not be handed off again');
     if (emergencyRecorded) assert(emergencyFollowUp.reply.includes(dogsQuestion));
 
     const checkerFalse = (async () => new Response(JSON.stringify({ id: 'resp_check', object: 'response', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"answersQuestion":false}', annotations: [] }] }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
@@ -375,7 +548,7 @@ async function run() {
     assert((emergencyChecked.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(emergencyChecked.state.lead.address || ''));
     assert.equal(emergencyChecked.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(emergencyChecked.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyChecked.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const emergencyUncertain = await walk(emergencyBusiness, [
       sinkOpening,
       'Alex',
@@ -390,7 +563,7 @@ async function run() {
     assert((emergencyUncertain.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(emergencyUncertain.state.lead.address || ''));
     assert.equal(emergencyUncertain.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(emergencyUncertain.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyUncertain.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     process.env.OPENAI_API_KEY = 'test-only';
     const pair1Question = 'Is this an emergency that needs immediate attention, or can we schedule a convenient time for a service visit?';
@@ -418,7 +591,7 @@ async function run() {
     assert((pair1.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(pair1.state.lead.address || ''));
     assert.equal(pair1.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(pair1.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(pair1.state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert.equal(pair1.state.ownerQuestionAnswers[dogsQuestion], undefined);
     assert.equal(pair1.state.ownerQuestionAnswers[pair1Question], undefined, 'ambiguous yes must not select an either/or alternative by phrase length');
     assert.equal(pair1.reply, ownerQuestionClarification(pair1Question));
@@ -436,7 +609,7 @@ async function run() {
     assert((ambiguousYes.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(ambiguousYes.state.lead.address || ''));
     assert.equal(ambiguousYes.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(ambiguousYes.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(ambiguousYes.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const pair2Question = 'Do you have dogs at the property?';
     const pair2Customer = 'No. Is your property insured?';
@@ -470,7 +643,7 @@ async function run() {
     assert((pair2.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(pair2.state.lead.address || ''));
     assert.equal(pair2.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(pair2.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(pair2.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const insuredBusiness = createBusinessProfile({
       ...pair2Business,
       website: 'https://pair2-insured.test',
@@ -487,7 +660,7 @@ async function run() {
     assert(/liability insurance/i.test(pair2Insured.reply), `insurance facts must be used, got ${pair2Insured.reply}`);
     assert(!/don'?t have information/i.test(pair2Insured.reply));
     assert.equal(pair2Insured.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(pair2Insured.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(pair2Insured.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const shortFaqQuestion = 'Do you have insurance?';
     const shortFaqBusiness = createBusinessProfile({
       ...pair2Business,
@@ -511,7 +684,7 @@ async function run() {
     assert((shortFaq.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(shortFaq.state.lead.address || ''));
     assert.equal(shortFaq.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(shortFaq.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(shortFaq.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const negativeBusiness = createBusinessProfile({
       ...pair2Business,
@@ -535,7 +708,7 @@ async function run() {
       assert((negative.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
       assert(/400 Main St/i.test(negative.state.lead.address || ''));
       assert.equal(negative.state.leadDeliveryStatus, 'SENT');
-      assert(!evaluateHandoffReadiness(negative.state).handoffReady);
+      assert(!shouldAttemptLeadHandoff(negative.state, 'inactivity'), 'already-sent lead must not be handed off again');
     }
 
     const sharedKeyword = await walk(pair2Business, [
@@ -550,7 +723,7 @@ async function run() {
     assert(/don'?t have information/i.test(sharedKeyword.reply), `an unmatched complete question must stay uncertain, got ${sharedKeyword.reply}`);
     assert(sharedKeyword.reply.includes(parkingQuestion));
     assert.equal(sharedKeyword.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(sharedKeyword.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(sharedKeyword.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const partialInsurance = await walk(insuredBusiness, [
       sinkOpening,
       'Alex',
@@ -563,7 +736,7 @@ async function run() {
     assert(/don'?t have information/i.test(partialInsurance.reply));
     assert(partialInsurance.reply.includes(parkingQuestion));
     assert.equal(partialInsurance.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(partialInsurance.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(partialInsurance.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     process.env.OPENAI_API_KEY = 'test-only';
     const emergencyCompound = await walk(emergencyBusiness, [
@@ -580,7 +753,7 @@ async function run() {
     assert((emergencyCompound.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(emergencyCompound.state.lead.address || ''));
     assert.equal(emergencyCompound.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(emergencyCompound.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(emergencyCompound.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const outOfRange = await walk(sinkBusiness, [
       sinkOpening,
@@ -596,7 +769,7 @@ async function run() {
     assert((outOfRange.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(outOfRange.state.lead.address || ''));
     assert.equal(outOfRange.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(outOfRange.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(outOfRange.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const scheduleQuestion = 'Do you need emergency service today or scheduled service tomorrow?';
     const scheduleBusiness = createBusinessProfile({
@@ -619,7 +792,7 @@ async function run() {
     assert((schedule.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(schedule.state.lead.address || ''));
     assert.equal(schedule.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(schedule.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(schedule.state, 'inactivity'), 'already-sent lead must not be handed off again');
     const scheduleOrdinal = await walk(scheduleBusiness, [
       sinkOpening,
       'Alex',
@@ -646,7 +819,7 @@ async function run() {
     assert((optionQuestion.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(optionQuestion.state.lead.address || ''));
     assert.equal(optionQuestion.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(optionQuestion.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(optionQuestion.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const optionUncertain = await walk(sinkBusiness, [
       sinkOpening,
@@ -662,7 +835,7 @@ async function run() {
     assert((optionUncertain.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(optionUncertain.state.lead.address || ''));
     assert.equal(optionUncertain.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(optionUncertain.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(optionUncertain.state, 'inactivity'), 'already-sent lead must not be handed off again');
 
     const compound = await walk(sinkBusiness, [
       sinkOpening,
@@ -744,7 +917,7 @@ async function run() {
     assert.equal(charger.steps[4].reply, dogsQuestion, `answered description must advance, got ${charger.steps[4].reply}`);
     assert(!charger.steps[4].reply.includes(descriptionQuestion));
     assert.equal(charger.steps[4].state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(charger.steps[4].state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(charger.steps[4].state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert.equal(chargerBusiness.pricingRules, business.pricingRules);
     const chargerPrice = buildIntentAwarePriceAnswer(charger.state, chargerBusiness, 'What is the overall cost?');
     assert(chargerPrice.includes('$20') && /not the total/.test(chargerPrice));
@@ -798,7 +971,7 @@ async function run() {
     assert((dogSecurity.state.lead.phone || '').replace(/\D/g, '').includes('5125550198'));
     assert(/400 Main St/i.test(dogSecurity.state.lead.address || ''));
     assert.equal(dogSecurity.state.leadDeliveryStatus, 'SENT', 'lead should be alerted once required owner details are complete without waiting for a visit time');
-    assert(!evaluateHandoffReadiness(dogSecurity.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(dogSecurity.state, 'inactivity'), 'already-sent lead must not be handed off again');
     for (const key of ['website', 'businessName', 'tagline', 'phone', 'email', 'address', 'logo', 'services', 'serviceAreas', 'businessHours', 'faqs'] as const) {
       assert.deepEqual(correctedWebsiteFact[key], websiteProfile[key], `conversation must preserve website field ${key}`);
     }
@@ -879,7 +1052,7 @@ async function run() {
     assert((reportedAnswer.state.lead.phone || '').replace(/\D/g, '').includes('2145550101'));
     assert(/1500 Marilla St/i.test(reportedAnswer.state.lead.address || ''));
     assert.equal(reportedAnswer.state.leadDeliveryStatus, 'SENT');
-    assert(!evaluateHandoffReadiness(reportedAnswer.state).handoffReady);
+    assert(!shouldAttemptLeadHandoff(reportedAnswer.state, 'inactivity'), 'already-sent lead must not be handed off again');
     assert(reportedProfile.pricingRules?.includes('Visiting charge is $20'));
     assert(/waiv/i.test(reportedProfile.pricingRules || ''));
     assert(reportedProfile.systemPrompt.includes('protective covers are used'));
@@ -1048,7 +1221,7 @@ async function run() {
       assert((autreyWalk.state.lead.phone || '').replace(/\D/g, '').includes('2145550101'));
       assert(/1500 Marilla St/i.test(autreyWalk.state.lead.address || ''));
       assert.equal(autreyWalk.state.leadDeliveryStatus, 'SENT');
-      assert(!evaluateHandoffReadiness(dogPartial.state).handoffReady);
+      assert(!shouldAttemptLeadHandoff(dogPartial.state, 'inactivity'), 'already-sent lead must not be handed off again');
       await commitSharedProfile(autreyPersistedId, migrated);
       const autreyAgain = await loadSharedProfile(autreyPersistedId);
       assert.deepEqual(autreyAgain?.profile.ownerLeadQuestions, reviewedOwnerConfiguration.ownerLeadQuestions);

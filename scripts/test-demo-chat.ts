@@ -49,7 +49,8 @@ import {
   maybeSendLeadHandoff,
   setLeadHandoffTestDelivery,
 } from "../src/lib/leadHandoff";
-import { assistantAskedForName, generateSalesReply } from "../src/lib/salesChat";
+import { assistantAskedForName, buildVisitAvailabilityReply, generateSalesReply, removeRepeatedPendingLeadAsk, sanitizeUnsupportedExpertiseBoilerplate } from "../src/lib/salesChat";
+import { asksVisitPrice } from "../src/lib/pricingScope";
 import {
   commitSharedProfile,
   loadSharedProfile,
@@ -429,6 +430,16 @@ function testLayoutConstraints() {
       demoWorkspace
     ),
     "two-panel demo must not depend on the remote webp avatar URL"
+  );
+
+  const setupAssistant = readSrc("src/components/PulseTechEngineChat.tsx");
+  assert(
+    setupAssistant.includes("resolveWebsiteChatLeadAlert") &&
+      setupAssistant.includes("New lead alerts will be sent to:") &&
+      setupAssistant.includes("return inviteReadyMessage(business, demoId);") &&
+      setupAssistant.includes("Email: ${recipients.email}") &&
+      setupAssistant.includes('SMS: ${recipients.sms || "Not configured for this demo"}'),
+    "Peter shows the configured business lead-alert destinations before testing"
   );
 
   const customerAi = readSrc("src/components/CustomerAI.tsx");
@@ -1895,32 +1906,23 @@ function testGenericPreferredTimeLeadCapture() {
   assert(!missingTime.preferredTiming, "Yes must not invent a preferred time");
   const missingDecision = evaluateHandoffReadiness(missingTime, "Yes");
   assert(
-    missingDecision.handoffReady === false,
-    "missing preferred time must not be handoff-ready"
+    missingDecision.handoffReady === true,
+    "missing preferred time does not block a complete lead"
   );
   assert(
-    missingDecision.missingRequiredFields.includes("preferredTiming"),
-    "central evaluator must report missing preferredTiming"
+    missingDecision.missingRequiredFields.length === 0,
+    "core contact fields are complete without a preferred time"
   );
   assert(
-    !shouldAttemptLeadHandoff(missingTime, "closure", "Yes"),
-    "missing preferred time must send no handoff"
-  );
-  const missingAsk = validateSalesReply(
-    SITE_ASSESSMENT_TEAM_ALERT_ASK,
-    missingTime,
-    business
-  );
-  assert(
-    missingAsk.ok,
-    `missing preferred time must ask once: ${missingAsk.reasons.join("; ")}`
+    shouldAttemptLeadHandoff(missingTime, "closure", "Yes"),
+    "complete lead may be handed off without preferred time"
   );
   const claimedRecorded = validateSalesReply(
     "Thanks, Maya — I've recorded your request. The team will contact you at the number you provided to confirm availability.",
     missingTime,
     business
   );
-  assert(!claimedRecorded.ok, "must not say the request was recorded without preferred time");
+  assert(!claimedRecorded.ok, "must not claim delivery before the alert is sent");
 
   const success = buildSuccessfulLeadHandoffCustomerMessage(
     "Maya",
@@ -1933,7 +1935,7 @@ function testGenericPreferredTimeLeadCapture() {
     "normal success close must not include the business phone number"
   );
 
-  console.log("PASS — generic preferred-time capture, sticky Yes handoff, missing-time ask");
+  console.log("PASS — generic preferred-time capture and lead handoff without timing requirement");
 }
 
 function testSolarQuestionBeforeLeadCapture() {
@@ -2870,8 +2872,8 @@ async function testProfileAwareSalesConversationQuality() {
         `${sample.label}: generic consultation template must fail after bare address`
       );
       assert(
-        !shouldAttemptLeadHandoff(afterAddressState, "closure", addressOnly),
-        `${sample.label}: completing contacts must not hand off`
+        shouldAttemptLeadHandoff(afterAddressState, "closure", addressOnly),
+        `${sample.label}: complete core lead fields should hand off immediately`
       );
       assert(
         isWebsiteLeadCaptureReady(afterAddressState),
@@ -2933,66 +2935,27 @@ async function testProfileAwareSalesConversationQuality() {
         afterAddress.salesState
       );
       assert(
-        unagreedTime.salesState.leadDeliveryStatus !== "QUEUED" &&
-          unagreedTime.salesState.leadDeliveryStatus !== "SENT",
-        `${sample.label}: time without agreement must not hand off`
+        unagreedTime.salesState.leadDeliveryStatus === "QUEUED" ||
+          unagreedTime.salesState.leadDeliveryStatus === "SENT",
+        `${sample.label}: complete name, phone, and address hand off without appointment agreement, got ${unagreedTime.salesState.leadDeliveryStatus}`
       );
       assert(
-        !shouldAttemptLeadHandoff(
-          unagreedTime.salesState,
-          "closure",
-          "tomorrow morning"
-        ),
-        `${sample.label}: no handoff when time exists without agreement`
+        /recorded your request|shared your request/i.test(unagreedTime.reply),
+        `${sample.label}: confirm the lead only after successful handoff, got ${unagreedTime.reply}`
       );
       assert(
-        /would you like to arrange/i.test(unagreedTime.reply),
-        `${sample.label}: time without agreement must ask to arrange, got ${unagreedTime.reply}`
+        !/\\b(?:booked|confirmed for|we(?:'|’)ll be there|will visit tomorrow)\\b/i.test(unagreedTime.reply),
+        `${sample.label}: volunteered timing must not be presented as a booked visit, got ${unagreedTime.reply}`
       );
       assert(
-        !PRE_QUEUE_ALERT_PROMISE_RE.test(unagreedTime.reply),
-        `${sample.label}: no recorded/shared/alert claim before agreement`
-      );
-
-      const agreed = await generateSalesReply(
-        sample.profile,
-        [
-          { role: "assistant", content: afterAddress.reply },
-          { role: "user", content: "yes" },
-        ],
-        afterAddress.salesState
-      );
-      assert(
-        /what day or time would you prefer/i.test(agreed.reply),
-        `${sample.label}: agreement then preferred time, got ${agreed.reply}`
-      );
-
-      const timed = await generateSalesReply(
-        sample.profile,
-        [
-          { role: "assistant", content: agreed.reply },
-          { role: "user", content: "tomorrow morning" },
-        ],
-        agreed.salesState
-      );
-      assert(
-        timed.salesState.leadDeliveryStatus === "QUEUED" ||
-          timed.salesState.leadDeliveryStatus === "SENT",
-        `${sample.label}: complete agreed lead queues one handoff, got ${timed.salesState.leadDeliveryStatus}`
-      );
-      assert(
-        /recorded your request|shared your request/i.test(timed.reply),
-        `${sample.label}: truthful completion only after queued handoff, got ${timed.reply}`
-      );
-      assert(
-        !shouldAttemptLeadHandoff(timed.salesState, "closure", "tomorrow morning"),
+        !shouldAttemptLeadHandoff(unagreedTime.salesState, "closure", "tomorrow morning"),
         `${sample.label}: replay must not send a second handoff`
       );
-      const email = buildLeadNotificationEmail(sample.profile, timed.salesState);
-      const sms = buildWebsiteLeadSms(sample.profile, timed.salesState);
+      const email = buildLeadNotificationEmail(sample.profile, unagreedTime.salesState);
+      const sms = buildWebsiteLeadSms(sample.profile, unagreedTime.salesState);
       assert(
         /tomorrow morning/i.test(email.text) && /tomorrow morning/i.test(sms),
-        `${sample.label}: email and SMS include preferred time`
+        `${sample.label}: volunteered time preference is included in the captured lead`
       );
     }
   } finally {
@@ -3003,6 +2966,29 @@ async function testProfileAwareSalesConversationQuality() {
   console.log(
     "PASS — profile-aware sales conversation quality across problem, project, celebration, and consultation intents"
   );
+}
+
+function testUnsupportedExpertiseBoilerplateIsRemoved() {
+  const reply =
+    "Sunrun's price depends on your roof and system size. Experience and credentials to look for: licenses, certifications, insurance, and references. If you want, I can help get more specific. What's your name?";
+  const cleaned = sanitizeUnsupportedExpertiseBoilerplate(
+    reply,
+    "What experience and credentials does Sunrun have?"
+  );
+  assert(!/credentials to look for|certifications|insurance|references/i.test(cleaned),
+    `generic provider checklist must be removed, got ${cleaned}`);
+  assert(!/help get more specific/i.test(cleaned),
+    `unsupported quote-specificity offer must be removed, got ${cleaned}`);
+  assert(/roof and system size/i.test(cleaned),
+    `relevant answer about another part of the query must remain, got ${cleaned}`);
+  assert(/verified details about this business's experience or credentials/i.test(cleaned),
+    `reply must plainly state when provider facts are unavailable, got ${cleaned}`);
+  const duplicateCaveat = sanitizeUnsupportedExpertiseBoilerplate(
+    "I don't have verified details about this business's experience or credentials. Experience: I don’t have verified details about Sunrun’s credentials or awards.",
+    "What credentials and experience does Sunrun have?"
+  );
+  assert((duplicateCaveat.match(/verified details/gi) || []).length === 1,
+    `repeat caveats must be collapsed to one, got ${duplicateCaveat}`);
 }
 
 function testVerifiedPricingNeverLeaksFieldServiceJargon() {
@@ -3557,12 +3543,12 @@ function testSalesConversationIntelligenceRegression() {
     "sticky need must remain after address capture"
   );
   assert(
-    !shouldAttemptLeadHandoff(
+    shouldAttemptLeadHandoff(
       afterAddress,
       "closure",
       "400 Main St, Dallas TX 75201"
     ),
-    "completing contacts must not hand off"
+    "completing name, phone, and address must trigger lead handoff"
   );
 
   // 6) Preserve handoff — preferred timing / agreement / exactly-one handoff.
@@ -3578,16 +3564,17 @@ function testSalesConversationIntelligenceRegression() {
   );
   assert(
     !!timeWithoutAgreement &&
-      /would you like to arrange/i.test(timeWithoutAgreement),
-    `time without agreement must ask to arrange, got ${timeWithoutAgreement}`
+      /can't confirm availability|cannot confirm availability|team needs to verify the schedule/i.test(timeWithoutAgreement) &&
+      !/\\b(?:booked|confirmed for|we(?:'|’)ll be there|will visit tomorrow)\\b/i.test(timeWithoutAgreement),
+    `time without agreement must avoid a booking promise, got ${timeWithoutAgreement}`
   );
   assert(
-    !shouldAttemptLeadHandoff(
+    shouldAttemptLeadHandoff(
       { ...ready, preferredTiming: "tomorrow morning" },
       "closure",
       "tomorrow morning"
     ),
-    "handoff must not fire without agreement"
+    "lead handoff must not wait for appointment agreement"
   );
   const agreedAsk = resolvePostContactConversationReply(
     { ...ready, customerAgreed: true, appointmentIntent: true },
@@ -3625,7 +3612,7 @@ function testSalesConversationIntelligenceRegression() {
 /**
  * Regression class: high-intent project need → name → phone → address-only reply
  * must NOT fire the generic consultation/arrange template. Sticky need stays
- * active and the turn routes to conversational intelligence. No handoff yet.
+ * active and the turn routes to conversational intelligence. Core details remain handoff-ready.
  * Representative project wording only — not a fountain-specific production rule.
  */
 function testStickyNeedResumesAfterBareAddress() {
@@ -3781,8 +3768,8 @@ function testStickyNeedResumesAfterBareAddress() {
   );
 
   assert(
-    !shouldAttemptLeadHandoff(afterAddress, "closure", addressOnly),
-    "closure handoff remains gated by its existing agreement path"
+    shouldAttemptLeadHandoff(afterAddress, "closure", addressOnly),
+    "complete core lead fields must be eligible for handoff without agreement"
   );
   assert(
     shouldAttemptLeadHandoff(afterAddress, "capture", addressOnly),
@@ -4229,6 +4216,10 @@ function testCrossBusinessBallparkFollowUp() {
     [{ role: "user", content: solarOpening }],
     solarBusiness
   );
+  assert(
+    buildEmpatheticNameAsk("I have a clogged kitchen sink.").includes("dealing with a clogged kitchen sink."),
+    "The name prompt must restate a first-person problem naturally"
+  );
   const solarNameAsk = buildEmpatheticNameAsk(solarOpening, solarBusiness);
   const solarPriceQuestion = "How much will it cost and how much can I save?";
   const afterSolarPriceQuestion = updateSalesStateFromTurn(
@@ -4373,7 +4364,74 @@ function testCrossBusinessBallparkFollowUp() {
     "PASS — ballpark, rough-cost, and approximate-price follow-ups across 7 business verticals; pending contact fields survive solar price interruptions"
   );
 }
+function testVisitAvailabilityDoesNotPromiseOrReprice() {
+  assert(
+    !asksVisitPrice("Can someone visit tomorrow?"),
+    "a visit availability request must not be classified as a visit-fee question"
+  );
+  assert(
+    asksVisitPrice("How much is the site visit fee?"),
+    "an explicit visit-fee question must still use the visit-price path"
+  );
+  assert(
+    messageAsksPricingOrBilling("I want solar at home. What will it cost?"),
+    "natural-language total-cost questions must be recognized as pricing"
+  );
+  assert(
+    messageAsksPricingOrBilling("What will the installation cost?"),
+    "installation cost phrasing must be recognized as pricing"
+  );
+
+  const pendingName = createInitialSalesState();
+  const repeatedGreeting = removeRepeatedPendingLeadAsk(
+    "That sounds like a great project. We'd be happy to help. What's your first name?",
+    [
+      { role: "assistant", content: "That sounds like a great project. What's your first name?" },
+      { role: "user", content: "What will it cost?" },
+    ],
+    pendingName
+  );
+  assert(
+    !/that sounds like a great project|what(?:'s| is) your first name/i.test(repeatedGreeting),
+    "a repeated name prompt must not reintroduce the canned greeting"
+  );
+  assert(
+    /share your name/i.test(repeatedGreeting),
+    "when a prompt must resume, give the customer a clear next step"
+  );
+
+
+  assert(
+    !asksVisitPrice("How much will solar installation cost?"),
+    "installation pricing must not be mistaken for a site-visit fee question"
+  );
+
+  const state = createInitialSalesState();
+  state.preferredTiming = "tomorrow";
+  const reply = buildVisitAvailabilityReply(state, "Can someone visit tomorrow?");
+  if (!reply) throw new Error("availability request must have a deterministic answer");
+  assert(
+    /tomorrow/i.test(reply) && /can’t confirm live availability/i.test(reply),
+    "availability response should retain the requested day without promising a visit"
+  );
+  assert(
+    !/\$\s?\d|price|installation cost/i.test(reply),
+    "availability response must not repeat pricing"
+  );
+
+  const noDateReply = buildVisitAvailabilityReply(
+    createInitialSalesState(),
+    "When can you visit?"
+  );
+  if (!noDateReply) throw new Error("open-ended availability request must have a deterministic answer");
+  assert(
+    /can’t confirm live visit availability/i.test(noDateReply),
+    "open-ended availability request must state that the business must confirm"
+  );
+}
+
 async function main() {
+  testVisitAvailabilityDoesNotPromiseOrReprice();
   testLayoutConstraints();
   testTexasSolarLogo();
   testVisitPreferenceNoDuplicateAddress();
@@ -4386,6 +4444,7 @@ async function main() {
   await testDeterministicPreContactChatReplies();
   await testPostContactSalesConversation();
   await testProfileAwareSalesConversationQuality();
+  testUnsupportedExpertiseBoilerplateIsRemoved();
   testVerifiedPricingNeverLeaksFieldServiceJargon();
   testPersuasivePostContactInvitations();
   testSalesConversationIntelligenceRegression();

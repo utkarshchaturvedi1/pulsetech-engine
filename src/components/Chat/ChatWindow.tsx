@@ -10,6 +10,7 @@ type ChatWindowProps = {
   placeholder?: string;
   disabled?: boolean;
   statusSlot?: React.ReactNode;
+  queueReplies?: boolean;
   onUserMessage?: (message: string) => Promise<string> | string;
 };
 
@@ -20,9 +21,12 @@ export default function ChatWindow({
   disabled = false,
   statusSlot,
   onUserMessage,
+  queueReplies = false,
 }: ChatWindowProps) {
   const [messages, setMessages] = useState<ChatMessageData[]>([]);
-  const [typing, setTyping] = useState(false);
+  const [pending, setPending] = useState(0);
+  const typing = pending > 0;
+  const replyQueue = useRef<Promise<void>>(Promise.resolve());
 
   const listRef = useRef<HTMLDivElement>(null);
   const addedMessages = useRef(0);
@@ -76,28 +80,34 @@ export default function ChatWindow({
 
     setMessages((prev) => [...prev, userMessage]);
 
-    setTyping(true);
+    setPending((count) => count + 1);
 
-    let reply =
-      "Thank you. This is a temporary response until OpenAI is connected.";
-
-    if (onUserMessage) {
-      const result = await onUserMessage(text);
-
-      if (result) {
-        reply = result;
+    const respond = async () => {
+      try {
+        const reply = await onUserMessage?.(text) ||
+          "Thank you. This is a temporary response until OpenAI is connected.";
+        setMessages((prev) => [...prev, {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: reply,
+        }]);
+      } catch {
+        setMessages((prev) => [...prev, {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: "I couldn’t process that message. Please try again.",
+        }]);
+      } finally {
+        setPending((count) => count - 1);
       }
-    }
-
-    setTyping(false);
-
-    const assistantMessage: ChatMessageData = {
-      id: crypto.randomUUID(),
-      role: "assistant",
-      content: reply,
     };
 
-    setMessages((prev) => [...prev, assistantMessage]);
+    if (queueReplies) {
+      replyQueue.current = replyQueue.current.then(respond);
+      await replyQueue.current;
+    } else {
+      await respond();
+    }
   }
 
   return (
@@ -120,7 +130,7 @@ export default function ChatWindow({
         {typing && (
           <div className="mb-3.5 flex justify-start">
             <div className="rounded-[18px] rounded-bl-md border border-slate-200/90 bg-white px-4 py-2.5 text-sm text-slate-500 shadow-sm">
-              Typing...
+              {queueReplies ? pending > 1 ? "Saving your changes in order..." : "Saving your changes..." : "Typing..."}
             </div>
           </div>
         )}

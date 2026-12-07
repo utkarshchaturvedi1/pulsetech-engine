@@ -25,6 +25,7 @@ function demoIdFromPath(value: string): string | null {
 }
 
 export default function ClientLoginForm({ nextPath, initialMode = "login" }: ClientLoginFormProps) {
+  const hasDemo = Boolean(demoIdFromPath(safeNextPath(nextPath)));
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -137,11 +138,13 @@ export default function ClientLoginForm({ nextPath, initialMode = "login" }: Cli
           <input id="client-password" type="password" autoComplete={signupMode ? "new-password" : "current-password"} minLength={signupMode ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-950 outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-100" placeholder={signupMode ? "Create a password (8+ characters)" : "Password"} />
         </div>
       </>}
-      <button disabled={busy} className="pt-login-submit w-full rounded-full bg-blue-700 px-4 py-3 font-bold text-white transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-wait disabled:opacity-60" type="submit">{busy ? "Please wait…" : resetMode ? "Send reset link" : signupMode ? "Create free account" : "Log in"}</button>
+      <button disabled={busy} className="pt-login-submit w-full rounded-full bg-blue-700 px-4 py-3 font-bold text-white transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-wait disabled:opacity-60" type="submit">{busy ? "Please wait…" : resetMode ? "Send reset link" : signupMode ? (hasDemo ? "Create Account to view pricing and save changes" : "Create free account") : "Log in"}</button>
       {resetMode && <button type="button" onClick={() => { setResetMode(false); setMessage(""); }} className="w-full text-sm font-medium text-blue-700 hover:underline">Back to log in</button>}
       {!resetMode && (signupMode
         ? <button type="button" onClick={() => { setSignupMode(false); setPassword(""); setMessage(""); }} className="w-full text-sm font-semibold text-blue-700 hover:underline">Already have an account? Log in</button>
-        : <Link href="/signup" className="block w-full text-center text-sm font-semibold text-blue-700 hover:underline">Create a free account</Link>)}
+        : hasDemo
+          ? <button type="button" onClick={() => { setSignupMode(true); setPassword(""); setMessage(""); }} className="w-full text-sm font-semibold text-blue-700 hover:underline">Create Account to view pricing and save changes</button>
+          : <Link href="/signup" className="block w-full text-center text-sm font-semibold text-blue-700 hover:underline">Create a free account</Link>)}
       {message && <p aria-live="polite" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">{message}</p>}
     </form>
   );

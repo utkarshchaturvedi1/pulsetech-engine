@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import { createClient } from "../lib/supabase/client";
 import PulseTechEngineChat from "./PulseTechEngineChat";
 import PeterSavedProfile from "./PeterSavedProfile";
 import CustomerAI from "./CustomerAI";
@@ -19,6 +20,28 @@ type DemoWorkspaceProps = {
 
 const PETER_AVATAR = PULSETECH_CHAT_ICON;
 const PULSETECH_LOGO = "/branding/pulsetech-logo-color.svg";
+
+function DemoAccountAction({ demoId }: { demoId: string }) {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    try {
+      const { data: { subscription } } = createClient().auth.onAuthStateChange(
+        (_event, session) => setSignedIn(Boolean(session))
+      );
+      return () => subscription.unsubscribe();
+    } catch {
+      // Public demo access is available without a configured sign-in client.
+    }
+  }, []);
+
+  return (
+    <div className="pt-demo-account-actions">
+      {signedIn
+        ? <Link href="/client" className="pt-demo-dashboard-link">Open dashboard</Link>
+        : <Link href={`/login?next=${encodeURIComponent(`/demo?id=${demoId}`)}`} className="pt-demo-login-link">Log-in to save changes &amp; view dashboard</Link>}
+    </div>
+  );
+}
 
 function BrandLogo() {
   return <img src={PULSETECH_LOGO} alt="PulseTech Labs" className="pt-logo" />;
@@ -112,12 +135,7 @@ export default function DemoWorkspace({
                 >
                   Skip to customer test ↓
                 </a>
-                <div className="pt-demo-account-actions">
-                  <Link href={`/login?mode=signup&next=${encodeURIComponent(`/demo?id=${resolvedDemoId}`)}`} className="pt-demo-account-link">
-                    Log in or create a free account to save changes and view your dashboard
-                  </Link>
-                  <Link href="/client" className="pt-demo-dashboard-link">Open dashboard</Link>
-                </div>
+                <DemoAccountAction demoId={resolvedDemoId} />
               </div>
             </div>
           </header>

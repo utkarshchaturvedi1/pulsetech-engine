@@ -328,3 +328,20 @@ npm run build
 ```
 
 Also run repository account/billing suites when the change touches those areas. Verify the exact chat scenarios recorded above, owner-provided alert email and SMS (including correction), per-business routing, failed delivery copy, phone/address collection order, and that answer-first follow-ups do not ask for name/phone/address twice. Do not send test calls/SMS to customer contacts. Confirm public UI changes are intentional and preserve the currently deployed production presentation. The checklist is a regression control, not a promise that software can fix every novel defect without investigation.
+
+
+## 1 December 2026 — signed-in customers must be able to create and test their assistant
+
+A successful login with no client membership previously showed “No client account is connected” and pricing, with no action for the customer. The public signup flow could create a business demo before login, but a customer who logged in directly could not continue into that flow. This left a signed-in prospect unable to create or test an assistant and presented pricing before they had seen the product.
+
+The client portal now offers a self-serve company website setup to authenticated users without a membership. It uses the existing website analysis endpoint, then the authenticated claim endpoint to connect the saved demo to that user. That endpoint must continue verifying the signed-in user and checking the demo owner email; never let a user claim another customer’s demo. After a successful claim, open the personalized demo so the user can try setup, web chat, and the inbound voice experience. Do not show plan pricing in the unlinked state. Keep existing client invites and linked-account behavior unchanged.
+
+Regression coverage must verify that the no-account portal renders self-serve setup, the setup calls both analyze and claim-demo before opening the personalized demo, and pricing only renders for a linked account. Build and run the client-account regression before proposing this change for merge. Test the preview while signed in with an account that has no client membership: create a demo from a test business website, confirm it opens with that business name, test the chat and voice controls, refresh, and confirm the account remains connected. Also verify that an already-linked account still opens its existing dashboard and no existing demo can be claimed by a different email.
+
+## 1 December 2026 — Preview branch must have its own account-service configuration
+
+The self-serve onboarding PR preview loaded the client portal shell but showed “Client account unavailable.” The Vercel Preview environment had no Supabase URL or client key scoped to this feature branch, so the server could not initialize account authentication. The same preview also needs the isolated staging service-role key for durable demo saving and the authenticated demo-claim path.
+
+Before testing a new Preview branch, verify the branch has the required Supabase URL, publishable/anonymous key, and server-only staging service-role key, plus the staging AI key when the demo needs AI. Keep credentials scoped to the exact Preview branch and isolated staging project. Never copy Production credentials into Preview to hide this setup error. If a required secret cannot be securely copied into the Preview scope, stop and request the owner’s approval rather than weakening access or changing Production.
+
+Regression: load the Preview /client route and confirm a real sign-in reaches the no-account setup form; create a test demo and claim it; verify the personalized demo loads and refresh keeps the account connected. A blank Supabase configuration must never be reported as a chatbot application failure. This is a Preview-environment failure and must be fixed before live customer testing or promotion.

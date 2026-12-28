@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import LandingPage from "../components/landing/LandingPage";
 
@@ -11,26 +10,12 @@ const landingSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "PulseTech Labs | AI Sales Employees for high-intent businesses",
+  title: "PulseTech Labs | Zero-Install Revenue Protection for Service Businesses",
   description:
-    "PulseTech gives your business an AI Sales Employee that answers website chat and inbound phone calls, captures the information your team needs, and alerts you while the customer is still engaged.",
+    "Done-for-you revenue protection for high-intent US & UK service businesses. No software logins. No client installation. Live in 48 hours.",
 };
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ code?: string; token_hash?: string; type?: string }> }) {
-  const { code, token_hash: tokenHash, type } = await searchParams;
-  // Some Supabase email templates return to the site URL with an auth credential
-  // instead of honoring the requested callback path. Forward supported links
-  // directly to the server callback without rendering the marketing homepage.
-  if (code || (tokenHash && (type === "recovery" || type === "invite"))) {
-    const callback = new URLSearchParams({ next: "/reset-password" });
-    if (code) callback.set("code", code);
-    else {
-      callback.set("token_hash", tokenHash!);
-      callback.set("type", type!);
-    }
-    redirect(`/auth/callback?${callback.toString()}`);
-  }
-
+export default function Home() {
   return (
     <div className={`${landingSans.variable} ${landingSans.className}`}>
       <LandingPage />

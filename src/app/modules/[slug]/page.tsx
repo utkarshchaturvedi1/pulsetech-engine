@@ -35,7 +35,7 @@ export default async function ModuleDetailPage({
             <img
               src="/branding/pulsetech-logo-color.svg"
               alt="PulseTech Labs"
-              className="h-8 w-auto"
+              className="h-14 w-auto"
             />
           </Link>
           <Link

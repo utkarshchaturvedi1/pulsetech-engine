@@ -9,7 +9,7 @@ function PulseTechBrandMark({ dark = false }: { dark?: boolean }) {
     <img
       src="/branding/pulsetech-logo-color.svg"
       alt="PulseTech Labs"
-      className={`h-8 w-auto ${dark ? "brightness-0 invert" : ""}`}
+      className={`h-14 w-auto ${dark ? "brightness-0 invert" : ""}`}
     />
   );
 }

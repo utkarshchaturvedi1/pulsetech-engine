@@ -30,13 +30,15 @@ export interface ExecutiveBundle {
 
 // PASTE YOUR LIVE DODO PAYMENTS / PADDLE CHECKOUT URLS HERE
 export const CHECKOUT_URLS = {
-  afterHoursCalls: "https://pulsetechlabs.com",
-  instantLeadResponse: "https://pulsetechlabs.com",
-  quoteRevival: "https://pulsetechlabs.com",
-  googleReviews: "https://pulsetechlabs.com",
-  mobileBookingPage: "https://pulsetechlabs.com",
-  bundle1: "https://pulsetechlabs.com",
-  bundle2: "https://pulsetechlabs.com",
+afterHoursCalls: "https://checkout.dodopayments.com/buy/pdt_0Nv7h8hwmPHaj7QHnsmWh?quantity=1",
+instantLeadResponse: "https://checkout.dodopayments.com/buy/pdt_0Nv7hU4IeInUA0f4gYsHJ?quantity=1",
+quoteRevival: "https://checkout.dodopayments.com/buy/pdt_0Nv7iP43yMHlDtJMXVogn?quantity=1",
+googleReviews: "https://checkout.dodopayments.com/buy/pdt_0Nv7ibkfP99L29v3820YC?quantity=1",
+mobileBookingPage: "https://checkout.dodopayments.com/buy/pdt_0Nv7inUfjsopkMGYTVQex?quantity=1",
+stack2: "https://checkout.dodopayments.com/buy/pdt_0Nv7n95uprGDM0D3euP4i?quantity=1",
+stack3: "https://checkout.dodopayments.com/buy/pdt_0Nv7nKhjVk4hdtdM7K8gl?quantity=1",
+stack4: "https://checkout.dodopayments.com/buy/pdt_0Nv7nW3ApCrdzZxLrv8NE?quantity=1",
+stack5: "https://checkout.dodopayments.com/buy/pdt_0Nv7oPFW8WoJRKW8De1tA?quantity=1",
 };
 
 export const REVENUE_MODULES: RevenueModule[] = [
@@ -219,7 +221,7 @@ export const EXECUTIVE_BUNDLES: ExecutiveBundle[] = [
       "Module 04 Included: Google Reviews & Local Map Ranking Management ($487/mo value)",
       "Weekly Executive Digest: Every call transcript, booked job, and lead log delivered to your inbox",
     ],
-    checkoutUrl: CHECKOUT_URLS.bundle1,
+    checkoutUrl: CHECKOUT_URLS.stack3,
   },
   {
     id: "bundle-2",
@@ -237,6 +239,6 @@ export const EXECUTIVE_BUNDLES: ExecutiveBundle[] = [
       "Monthly Ad-Spend & Conversion Leak Audit: Direct executive recommendations",
     ],
     featured: true,
-    checkoutUrl: CHECKOUT_URLS.bundle2,
+    checkoutUrl: CHECKOUT_URLS.stack5,
   },
 ];

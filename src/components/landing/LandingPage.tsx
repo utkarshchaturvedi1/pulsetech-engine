@@ -2,9 +2,24 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { REVENUE_MODULES, EXECUTIVE_BUNDLES } from "../../data/revenueOfferings";
+import { REVENUE_MODULES } from "../../data/revenueOfferings";
 
-function PulseTechBrandMark({ dark = false }: { dark?: boolean }) {
+const SINGLE_CHECKOUT_URLS: Record<string, string> = {
+  "after-hours-calls": "https://checkout.dodopayments.com/buy/pdt_0Nv7h8hwmPHaj7QHnsmWh?quantity=1",
+  "instant-lead-response": "https://checkout.dodopayments.com/buy/pdt_0Nv7hU4IeInUA0f4gYsHJ?quantity=1",
+  "quote-revival": "https://checkout.dodopayments.com/buy/pdt_0Nv7iP43yMHlDtJMXVogn?quantity=1",
+  "google-reviews-and-maps": "https://checkout.dodopayments.com/buy/pdt_0Nv7ibkfP99L29v3820YC?quantity=1",
+  "mobile-booking-page": "https://checkout.dodopayments.com/buy/pdt_0Nv7inUfjsopkMGYTVQex?quantity=1",
+};
+
+const STACK_TIERS: Record<number, { discount: number; price: number; baseUrl: string }> = {
+  2: { discount: 5, price: 925, baseUrl: "https://checkout.dodopayments.com/buy/pdt_0Nv7n95uprGDM0D3euP4i?quantity=1" },
+  3: { discount: 15, price: 1242, baseUrl: "https://checkout.dodopayments.com/buy/pdt_0Nv7nKhjVk4hdtdM7K8gl?quantity=1" },
+  4: { discount: 22, price: 1519, baseUrl: "https://checkout.dodopayments.com/buy/pdt_0Nv7nW3ApCrdzZxLrv8NE?quantity=1" },
+  5: { discount: 28, price: 1753, baseUrl: "https://checkout.dodopayments.com/buy/pdt_0Nv7oPFW8WoJRKW8De1tA?quantity=1" },
+};
+
+function BrandLogo({ dark = false }: { dark?: boolean }) {
   return (
     <img
       src="/branding/pulsetech-logo-color.svg"
@@ -17,199 +32,106 @@ function PulseTechBrandMark({ dark = false }: { dark?: boolean }) {
 export default function LandingPage() {
   const [jobValue, setJobValue] = useState<number>(650);
   const [missedLeads, setMissedLeads] = useState<number>(12);
+  const [selectedSlugs, setSelectedSlugs] = useState<string[]>([
+    "after-hours-calls",
+    "instant-lead-response",
+    "google-reviews-and-maps",
+  ]);
 
   const monthlyRecovered = Math.round(jobValue * missedLeads * 0.35);
   const annualRecovery = monthlyRecovered * 12;
+
+  const toggleModule = (slug: string) => {
+    setSelectedSlugs((prev) =>
+      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug]
+    );
+  };
+
+  const count = selectedSlugs.length;
+  const singleUrl =
+    count === 1
+      ? SINGLE_CHECKOUT_URLS[selectedSlugs[0]] ||
+        REVENUE_MODULES.find((m) => m.slug === selectedSlugs[0])?.checkoutUrl ||
+        ""
+      : "";
+
+  const activeTier =
+    count === 1
+      ? { discount: 0, price: 487, baseUrl: singleUrl }
+      : STACK_TIERS[count];
+
+  const retailMonthly = count * 487;
+  const savings = activeTier ? retailMonthly - activeTier.price : 0;
+  const joinedSlugs = selectedSlugs.join(",");
+  const onboardingUrl = `https://pulsetechlabs.com{encodeURIComponent(joinedSlugs)}`;
+  const checkoutHref =
+    activeTier && activeTier.baseUrl
+      ? `${activeTier.baseUrl}&metadata_selected_modules=${encodeURIComponent(joinedSlugs)}&redirect_url=${encodeURIComponent(onboardingUrl)}`
+      : "#bundles";
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-slate-900 antialiased selection:bg-emerald-600 selection:text-white">
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           <Link href="/">
-            <PulseTechBrandMark />
+            <BrandLogo />
           </Link>
-
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-            <a href="#modules" className="hover:text-[#0B1120] transition">
-              Monthly Modules ($487)
-            </a>
-            <a href="#bundles" className="hover:text-[#0B1120] transition">
-              90-Day Executive Bundles
-            </a>
-            <a href="#calculator" className="hover:text-[#0B1120] transition">
-              Leak Calculator
-            </a>
-            <a href="#how-we-work" className="hover:text-[#0B1120] transition">
-              Zero-Install Protocol
-            </a>
+            <a href="#modules" className="hover:text-[#0B1120] transition">Monthly Modules ($487)</a>
+            <a href="#bundles" className="hover:text-[#0B1120] transition">Custom Stack (Up to 28% Off)</a>
+            <a href="#calculator" className="hover:text-[#0B1120] transition">Leak Calculator</a>
+            <a href="#how-we-work" className="hover:text-[#0B1120] transition">48-Hour Setup</a>
           </nav>
-
-          <div className="flex items-center gap-3">
-            <a
-              href="#modules"
-              className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-md transition shadow-sm"
-            >
-              Select a Fix →
-            </a>
-          </div>
+          <a
+            href="#bundles"
+            className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1120] hover:bg-slate-800 rounded-md transition shadow-sm"
+          >
+            Build Your Stack →
+          </a>
         </div>
       </header>
 
+      {/* Hero Section */}
       <section className="bg-[#0B1120] text-white border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
-          <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-            <div className="lg:col-span-7 space-y-7">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Done-For-You Revenue Engineering · US, UK, Canada &amp; Australia
-              </div>
-
-              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.08] text-white">
-                We Plug the Revenue Leaks Your Team Doesn’t Have Time to Chase.
-              </h1>
-
-              <p className="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-2xl">
-                No new software to install. No dashboards to log into. PulseTech Labs operates behind the scenes on our own infrastructure to answer missed calls, trigger instant lead callbacks, revive unclosed quotes, and protect your local map rank.
-              </p>
-
-              <div className="flex flex-col sm:flex-row gap-4 pt-2">
-                <a
-                  href="#modules"
-                  className="inline-flex items-center justify-center px-7 py-4 text-base font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-md transition shadow-lg shadow-emerald-950/50"
-                >
-                  Explore Monthly Fixes ($487/mo)
-                </a>
-                <a
-                  href="#bundles"
-                  className="inline-flex items-center justify-center px-7 py-4 text-base font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md transition"
-                >
-                  View 90-Day Bundles
-                </a>
-              </div>
-
-              <div className="grid grid-cols-3 gap-6 pt-6 border-t border-slate-800/80 max-w-xl">
-                <div>
-                  <div className="text-2xl font-bold text-white tabular-nums">0 Logins</div>
-                  <div className="text-xs text-slate-400 mt-1">100% Managed Behind the Scenes</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-emerald-400 tabular-nums">&lt; 15 Sec</div>
-                  <div className="text-xs text-slate-400 mt-1">Inbound Lead &amp; Call Response</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-white tabular-nums">48 Hours</div>
-                  <div className="text-xs text-slate-400 mt-1">Full Carrier &amp; Workflow Deployment</div>
-                </div>
-              </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
+          <div className="max-w-3xl space-y-6">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Done-For-You Revenue Protection · US, UK, Canada &amp; Australia
             </div>
-
-            <div className="lg:col-span-5">
-              <div className="bg-[#0F172A] border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden">
-                <div className="px-5 py-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                      Live Revenue Shield Feed
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-400">INFRASTRUCTURE: ACTIVE</span>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-emerald-400">AFTER-HOURS CALL INTERCEPTED</span>
-                      <span className="font-mono text-slate-400 tabular-nums">11:42 PM</span>
-                    </div>
-                    <p className="text-sm font-medium text-white">
-                      Emergency Heating Repair · Main Line Forwarded
-                    </p>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      Answered in 2 rings. Confirmed $95 dispatch fee, captured service address, and dispatched priority booking alert to owner.
-                    </p>
-                    <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-emerald-400">
-                      <span>STATUS: BOOKED (8:00 AM SLOT)</span>
-                      <span>EST. VALUE: $680</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-sky-400">INSTANT WEB-LEAD CALLBACK</span>
-                      <span className="font-mono text-slate-400 tabular-nums">02:14 PM</span>
-                    </div>
-                    <p className="text-sm font-medium text-white">
-                      Google Ads Form Submission · Burst Pipe
-                    </p>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      Automated bridge connected caller to on-duty dispatch within 11 seconds before prospect clicked next ad.
-                    </p>
-                    <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-sky-400">
-                      <span>RESPONSE TIME: 11 SECONDS</span>
-                      <span>EST. VALUE: $1,150</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-amber-400">DEAD-QUOTE REVIVAL SPRINT</span>
-                      <span className="font-mono text-slate-400 tabular-nums">BATCH #04</span>
-                    </div>
-                    <p className="text-sm font-medium text-white">
-                      142 Unclosed Estimates (Past 9 Months)
-                    </p>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      Compliant email + warm voice check-in completed. 9 homeowners requested re-scheduling this week.
-                    </p>
-                    <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-amber-400">
-                      <span>PIPELINE RECOVERED: 9 JOBS</span>
-                      <span>EST. VALUE: $14,200</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-5 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-                  <span>
-                    Client Software Installed: <strong className="text-white">None</strong>
-                  </span>
-                  <span>Carrier Compliant · US / UK / CA / AU</span>
-                </div>
-              </div>
+            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+              Plug Missed Calls, Slow Web Leads &amp; Unclosed Quotes Without New Software.
+            </h1>
+            <p className="text-lg text-slate-300 leading-relaxed">
+              Zero logins and zero CRM changes. We operate behind the scenes on our cloud infrastructure to answer nights/weekend calls, reply to web leads in under 15 seconds, revive stale quotes, and grow your Google reviews.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 pt-2">
+              <a
+                href="#bundles"
+                className="inline-flex items-center justify-center px-7 py-4 text-base font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-md transition"
+              >
+                Build Custom Stack (Save Up to 28%)
+              </a>
+              <a
+                href="#modules"
+                className="inline-flex items-center justify-center px-7 py-4 text-base font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md transition"
+              >
+                Explore $487/mo Modules
+              </a>
             </div>
           </div>
         </div>
       </section>
 
-      <div className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Built For High-Intent Operators:</span>
-            <div className="flex flex-wrap items-center gap-6 text-slate-800">
-              <span>HVAC &amp; Heating</span>
-              <span className="text-slate-300">•</span>
-              <span>Emergency Plumbing</span>
-              <span className="text-slate-300">•</span>
-              <span>Water &amp; Fire Restoration</span>
-              <span className="text-slate-300">•</span>
-              <span>Locksmith &amp; Electrical</span>
-              <span className="text-slate-300">•</span>
-              <span>Med-Spas &amp; Cosmetic Dental</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <section id="modules" className="py-20 lg:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-3xl mb-14">
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-700 mb-3">
-            Task-Wise Revenue Protection · Month-to-Month
+      {/* Standalone Modules */}
+      <section id="modules" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-3xl mb-12">
+          <p className="text-xs font-bold uppercase tracking-widest text-emerald-700 mb-2">
+            Month-to-Month Protection · Cancel Anytime
           </p>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0B1120]">
-            Fix Only What Is Broken. Cancel Anytime.
+            Start With One Fix at $487/Month.
           </h2>
-          <p className="mt-4 text-lg text-slate-600">
-            Start with the single bottleneck hurting your cash flow most. Every standalone module runs month-to-month at a flat <strong>$487/month</strong> with zero long-term contracts and 48-hour setup.
-          </p>
         </div>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-7">
@@ -219,18 +141,17 @@ export default function LandingPage() {
               className="bg-white border border-slate-200 rounded-xl p-7 flex flex-col justify-between hover:border-[#0B1120] transition shadow-sm"
             >
               <div>
-                <div className="flex items-center justify-between mb-5">
-                  <span className="text-xs font-mono font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-slate-100 text-slate-700">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-mono font-semibold uppercase px-2.5 py-1 rounded bg-slate-100 text-slate-700">
                     {mod.code}
                   </span>
                   <span className="text-xl font-extrabold text-[#0B1120] tabular-nums">
-                    {mod.price}{" "}
-                    <span className="text-xs font-normal text-slate-500">{mod.billingNote}</span>
+                    {mod.price} <span className="text-xs font-normal text-slate-500">{mod.billingNote}</span>
                   </span>
                 </div>
-                <h3 className="text-xl font-bold text-[#0B1120] mb-2.5">{mod.name}</h3>
+                <h3 className="text-xl font-bold text-[#0B1120] mb-2">{mod.name}</h3>
                 <p className="text-sm text-slate-600 leading-relaxed mb-5">{mod.summary}</p>
-                <ul className="space-y-2.5 text-sm text-slate-700 border-t border-slate-100 pt-4 mb-6">
+                <ul className="space-y-2 text-sm text-slate-700 border-t border-slate-100 pt-4 mb-6">
                   {mod.highlights.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <span className="text-emerald-600 font-bold">✓</span>
@@ -243,69 +164,31 @@ export default function LandingPage() {
                 href={`/modules/${mod.slug}`}
                 className="w-full inline-flex items-center justify-center px-4 py-3 text-sm font-semibold text-[#0B1120] bg-slate-100 hover:bg-[#0B1120] hover:text-white rounded-md transition"
               >
-                See How It Works &amp; Activate →
+                See Details &amp; Activate →
               </Link>
             </div>
           ))}
-
-          <div className="bg-slate-900 text-white border border-slate-800 rounded-xl p-7 flex flex-col justify-between shadow-sm">
-            <div>
-              <div className="flex items-center justify-between mb-5">
-                <span className="text-xs font-mono font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                  Diagnostic
-                </span>
-                <span className="text-sm font-bold text-slate-300">COMPLIMENTARY</span>
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2.5">
-                Not Sure Where Your Biggest Leak Is?
-              </h3>
-              <p className="text-sm text-slate-300 leading-relaxed mb-5">
-                We test your phone routing after 6 PM, audit your mobile booking speed, and benchmark your Google Map visibility against your top 3 local competitors.
-              </p>
-              <ul className="space-y-2.5 text-sm text-slate-300 border-t border-slate-800 pt-4 mb-6">
-                <li className="flex items-start gap-2">
-                  <span className="text-emerald-400 font-bold">→</span>
-                  <span>Live after-hours call-routing test</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-emerald-400 font-bold">→</span>
-                  <span>Mobile ad-spend leak inspection</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-emerald-400 font-bold">→</span>
-                  <span>Exact recovery roadmap</span>
-                </li>
-              </ul>
-            </div>
-            <a
-              href="#calculator"
-              className="w-full inline-flex items-center justify-center px-4 py-3 text-sm font-semibold text-[#0B1120] bg-emerald-400 hover:bg-emerald-300 rounded-md transition"
-            >
-              Calculate Your Monthly Leak ↓
-            </a>
-          </div>
         </div>
       </section>
 
+      {/* Fixed Revenue Leak Calculator */}
       <section id="calculator" className="py-16 bg-white border-y border-slate-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="text-center max-w-2xl mx-auto mb-10">
             <p className="text-xs font-bold uppercase tracking-widest text-emerald-700 mb-2">
-              Revenue Leak Diagnostic
+              Revenue Leak Calculator
             </p>
             <h2 className="text-3xl font-extrabold tracking-tight text-[#0B1120]">
-              How Much Cash Flow Is Slipping Through the Cracks?
+              Estimate Your Monthly Recovered Cash Flow
             </h2>
           </div>
 
-          <div className="bg-[#FAFAFA] border border-slate-200 rounded-2xl p-8 sm:p-10 grid md:grid-cols-12 gap-10 items-center">
-            <div className="md:col-span-7 space-y-7">
+          <div className="bg-[#FAFAFA] border border-slate-200 rounded-2xl p-8 grid md:grid-cols-12 gap-8 items-center">
+            <div className="md:col-span-7 space-y-6">
               <div>
                 <div className="flex justify-between text-sm font-semibold text-[#0B1120] mb-2">
                   <label htmlFor="jobValue">Average Ticket / Job Value</label>
-                  <span className="font-mono text-emerald-700 tabular-nums">
-                    ${jobValue.toLocaleString()}
-                  </span>
+                  <span className="font-mono text-emerald-700 tabular-nums">${jobValue.toLocaleString()}</span>
                 </div>
                 <input
                   id="jobValue"
@@ -317,20 +200,12 @@ export default function LandingPage() {
                   onChange={(e) => setJobValue(Number(e.target.value))}
                   className="w-full accent-emerald-600 cursor-pointer"
                 />
-                <div className="flex justify-between text-xs text-slate-400 mt-1 tabular-nums">
-                  <span>$150</span>
-                  <span>$3,500+</span>
-                </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-sm font-semibold text-[#0B1120] mb-2">
-                  <label htmlFor="missedLeads">
-                    Missed Calls, Slow Web Leads &amp; Unclosed Quotes / Month
-                  </label>
-                  <span className="font-mono text-emerald-700 tabular-nums">
-                    {missedLeads} inquiries
-                  </span>
+                  <label htmlFor="missedLeads">Missed Calls &amp; Stale Leads / Month</label>
+                  <span className="font-mono text-emerald-700 tabular-nums">{missedLeads} inquiries</span>
                 </div>
                 <input
                   id="missedLeads"
@@ -342,157 +217,185 @@ export default function LandingPage() {
                   onChange={(e) => setMissedLeads(Number(e.target.value))}
                   className="w-full accent-emerald-600 cursor-pointer"
                 />
-                <div className="flex justify-between text-xs text-slate-400 mt-1 tabular-nums">
-                  <span>3 / mo</span>
-                  <span>60+ / mo</span>
-                </div>
               </div>
             </div>
 
-            <div className="md:col-span-5 bg-[#0B1120] text-white rounded-xl p-7 space-y-5">
-              <div>
-                <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold">
-                  Conservative 35% Monthly Recovery
-                </div>
-                <div className="text-4xl font-extrabold text-emerald-400 mt-1 tabular-nums">
-                  ${monthlyRecovered.toLocaleString()}{" "}
-                  <span className="text-sm font-normal text-slate-400">/ mo</span>
-                </div>
+            <div className="md:col-span-5 bg-[#0B1120] text-white rounded-xl p-6 space-y-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                Conservative 35% Recovery
               </div>
-              <div className="border-t border-slate-800 pt-4 flex justify-between items-center text-sm">
-                <span className="text-slate-400">Annualized Revenue Recovered:</span>
-                <span className="font-mono font-bold text-white tabular-nums">
-                  ${annualRecovery.toLocaleString()}
-                </span>
+              <div className="text-4xl font-extrabold tabular-nums">
+                ${monthlyRecovered.toLocaleString()} <span className="text-sm font-normal text-slate-400">/ mo</span>
               </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                Recovering just 1 single job a month covers your $487/mo protection module.
+              <div className="text-sm text-slate-300 border-t border-slate-800 pt-3 flex justify-between">
+                <span>Annualized Recovery:</span>
+                <span className="font-mono font-bold text-emerald-400">${annualRecovery.toLocaleString()}</span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Closing just 1 extra job a month pays for your $487/mo protection module.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="bundles" className="py-20 lg:py-28 bg-[#0B1120] text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mb-14">
-            <p className="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-3">
-              Multi-Module Executive Packages · Save Up To 40%
+      {/* Fixed Custom Stack Builder */}
+      <section id="bundles" className="py-20 bg-[#0B1120] text-white border-b border-slate-800">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl mb-12">
+            <p className="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-2">
+              Custom Multi-Module Stack · Save Up To 28%
             </p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Full-Perimeter Protection. Prepaid 90-Day Discount.
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              Combine Modules &amp; Unlock Automatic Stack Pricing
             </h2>
-            <p className="mt-4 text-lg text-slate-300">
-              Need multiple leaks fixed at once? Instead of paying $487/mo per module separately, lock in a prepaid 90-day multi-module deployment and save up to $1,974.
+            <p className="mt-3 text-slate-300">
+              Pick 2 modules for 5% off ($925/mo), 3 for 15% off ($1,242/mo), 4 for 22% off ($1,519/mo), or all 5 for 28% off ($1,753/mo).
             </p>
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-8">
-            {EXECUTIVE_BUNDLES.map((bundle) => (
-              <div
-                key={bundle.id}
-                className={`bg-[#0F172A] rounded-2xl p-8 sm:p-10 flex flex-col justify-between ${
-                  bundle.featured
-                    ? "border-2 border-emerald-500 shadow-2xl shadow-emerald-950/30"
-                    : "border border-slate-700"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-4 mb-4">
-                    <span
-                      className={`text-xs font-mono font-semibold uppercase tracking-wider px-3 py-1 rounded ${
-                        bundle.featured
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                          : "bg-slate-800 text-slate-300"
-                      }`}
-                    >
-                      {bundle.badge}
-                    </span>
-                    <span className="text-xs font-semibold text-emerald-400">
-                      {bundle.duration}
-                    </span>
-                  </div>
-                  <h3 className="text-2xl sm:text-3xl font-bold text-white">{bundle.name}</h3>
-                  <div className="mt-4 flex items-baseline gap-2">
-                    <span
-                      className={`text-4xl sm:text-5xl font-extrabold tabular-nums ${
-                        bundle.featured ? "text-emerald-400" : "text-white"
-                      }`}
-                    >
-                      {bundle.price}
-                    </span>
-                    <span className="text-sm text-slate-400">{bundle.subtext}</span>
-                  </div>
-                  <p className="mt-4 text-sm text-slate-300 leading-relaxed">
-                    {bundle.description}
-                  </p>
-
-                  <div className="border-t border-slate-800 my-6 pt-6 space-y-3.5 text-sm text-slate-200">
-                    {bundle.features.map((feat, idx) => (
-                      <div key={idx} className="flex items-start gap-3">
-                        <span className="text-emerald-400 font-bold">✓</span>
-                        <span>{feat}</span>
+          <div className="grid lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 space-y-3">
+              {REVENUE_MODULES.map((mod) => {
+                const isChecked = selectedSlugs.includes(mod.slug);
+                return (
+                  <button
+                    key={mod.slug}
+                    type="button"
+                    onClick={() => toggleModule(mod.slug)}
+                    className={`w-full text-left p-5 rounded-xl border transition flex items-start justify-between gap-4 ${
+                      isChecked
+                        ? "bg-[#0F172A] border-emerald-500 shadow-lg shadow-emerald-950/20"
+                        : "bg-[#0F172A]/60 border-slate-800 hover:border-slate-600"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <span
+                        className={`mt-0.5 w-5 h-5 rounded flex items-center justify-center text-xs font-bold border ${
+                          isChecked
+                            ? "bg-emerald-500 border-emerald-500 text-slate-950"
+                            : "border-slate-600 text-transparent"
+                        }`}
+                      >
+                        ✓
+                      </span>
+                      <div>
+                        <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+                          {mod.code}
+                        </div>
+                        <div className="font-bold text-white text-base mt-0.5">{mod.name}</div>
+                        <p className="text-xs text-slate-400 mt-1">{mod.summary}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
+                    </div>
+                    <span className="text-sm font-mono font-semibold text-slate-300 shrink-0">
+                      $487/mo
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-                <a
-                  href={bundle.checkoutUrl}
-                  className={`w-full inline-flex items-center justify-center px-6 py-4 text-base font-bold rounded-md transition ${
-                    bundle.featured
-                      ? "text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg"
-                      : "text-[#0B1120] bg-white hover:bg-slate-100"
-                  }`}
-                >
-                  Activate {bundle.name.replace("The ", "")} ({bundle.price}) →
-                </a>
+            <div className="lg:col-span-5 bg-[#0F172A] border border-slate-800 rounded-2xl p-7 space-y-6 sticky top-28">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-300">
+                  {count} {count === 1 ? "Module" : "Modules"} Selected
+                </span>
+                <span className="text-xs font-mono font-bold px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  {activeTier && activeTier.discount > 0
+                    ? `${activeTier.discount}% STACK DISCOUNT`
+                    : "Add 1 more for 5% off"}
+                </span>
               </div>
-            ))}
+
+              <div>
+                {activeTier && activeTier.discount > 0 && (
+                  <div className="text-xs text-slate-400 line-through mb-1">
+                    Standard Retail: ${retailMonthly.toLocaleString()}/mo
+                  </div>
+                )}
+                <div className="text-4xl font-extrabold text-white tabular-nums">
+                  ${activeTier ? activeTier.price.toLocaleString() : "0"}{" "}
+                  <span className="text-sm font-normal text-slate-400">/ month</span>
+                </div>
+                {savings > 0 && (
+                  <p className="text-xs text-emerald-400 font-medium mt-1.5">
+                    You save ${savings.toLocaleString()}/mo (${(savings * 12).toLocaleString()}/yr)
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] font-mono">
+                {[
+                  { n: 2, pct: "5%" },
+                  { n: 3, pct: "15%" },
+                  { n: 4, pct: "22%" },
+                  { n: 5, pct: "28%" },
+                ].map((tier) => (
+                  <div
+                    key={tier.n}
+                    className={`py-1.5 rounded border ${
+                      count === tier.n
+                        ? "bg-emerald-500/20 border-emerald-500 text-emerald-300 font-bold"
+                        : "bg-slate-900 border-slate-800 text-slate-500"
+                    }`}
+                  >
+                    {tier.n} Mod · {tier.pct}
+                  </div>
+                ))}
+              </div>
+
+              {count > 0 ? (
+                <a
+                  href={checkoutHref}
+                  className="w-full inline-flex items-center justify-center px-6 py-4 text-base font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition shadow-lg"
+                >
+                  Activate {count}-{count === 1 ? "Module" : "Module Stack"} (${activeTier?.price.toLocaleString()}/mo) →
+                </a>
+              ) : (
+                <div className="w-full text-center px-6 py-4 text-sm font-semibold text-slate-400 bg-slate-900 border border-slate-800 rounded-lg">
+                  Select at least 1 module on the left
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-400 text-center">
+                No long-term contracts · Cancel anytime · Redirects straight to your 48-hour intake brief
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
+      {/* How Engagement Works */}
       <section id="how-we-work" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mb-12">
           <p className="text-xs font-bold uppercase tracking-widest text-emerald-700 mb-2">
-            How Engagement Works
+            Zero-Install Protocol
           </p>
           <h2 className="text-3xl font-extrabold tracking-tight text-[#0B1120]">
-            Live in 48 Hours. Zero Technical Burden on Your Staff.
+            Live in 48 Hours Without Touching Your Existing Software.
           </h2>
         </div>
 
         <div className="grid md:grid-cols-3 gap-8">
           <div className="bg-white border border-slate-200 rounded-xl p-7">
-            <div className="font-mono text-xs font-bold text-emerald-700 mb-2">
-              STEP 01 · 10 MINUTES
-            </div>
-            <h3 className="text-lg font-bold text-[#0B1120] mb-2">
-              Select Your Fix &amp; Share Rules
-            </h3>
+            <div className="font-mono text-xs font-bold text-emerald-700 mb-2">STEP 01 · 10 MINUTES</div>
+            <h3 className="text-lg font-bold text-[#0B1120] mb-2">Choose Fix &amp; Share Rules</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Activate your chosen monthly module or 90-day bundle online. Reply to our 5-question intake brief with your service areas, dispatch fees, and escalation phone/email.
+              Complete checkout and submit our short intake form with your service areas, dispatch fee, and owner alert phone/email.
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-7">
-            <div className="font-mono text-xs font-bold text-emerald-700 mb-2">
-              STEP 02 · 48 HOURS
-            </div>
-            <h3 className="text-lg font-bold text-[#0B1120] mb-2">Behind-the-Scenes Build</h3>
+            <div className="font-mono text-xs font-bold text-emerald-700 mb-2">STEP 02 · 48 HOURS</div>
+            <h3 className="text-lg font-bold text-[#0B1120] mb-2">Cloud Infrastructure Setup</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
-              We configure your custom voice routing, callback webhooks, mobile landing page, or quote revival sequence on our servers—you install zero software.
+              We build your inbound call routing, instant lead bridge, review workflows, or mobile booking page on our servers.
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-7">
-            <div className="font-mono text-xs font-bold text-emerald-700 mb-2">
-              STEP 03 · DAILY EXECUTION
-            </div>
-            <h3 className="text-lg font-bold text-[#0B1120] mb-2">
-              Receive Booked Jobs &amp; Alerts
-            </h3>
+            <div className="font-mono text-xs font-bold text-emerald-700 mb-2">STEP 03 · DAILY ALERTS</div>
+            <h3 className="text-lg font-bold text-[#0B1120] mb-2">Receive Booked Jobs</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Every answered call, instant callback, and revived quote lands directly in your inbox and phone with customer name, address, and urgency.
+              Every answered call, instant callback, and revived estimate arrives directly in your inbox and phone.
             </p>
           </div>
         </div>
@@ -501,9 +404,9 @@ export default function LandingPage() {
       <footer className="bg-[#0B1120] text-slate-400 border-t border-slate-800 py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div>
-            <PulseTechBrandMark dark />
+            <BrandLogo dark />
             <p className="text-xs text-slate-400 mt-3">
-              Done-For-You Revenue Protection &amp; Conversion Infrastructure · US, UK, Canada &amp; Australia
+              Done-For-You Revenue Protection · US, UK, Canada &amp; Australia
             </p>
           </div>
           <div className="flex flex-wrap gap-6 text-xs font-medium">
@@ -512,12 +415,8 @@ export default function LandingPage() {
                 {m.name}
               </Link>
             ))}
-            <Link href="/privacy" className="hover:text-white transition">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-white transition">
-              Terms
-            </Link>
+            <Link href="/privacy" className="hover:text-white transition">Privacy</Link>
+            <Link href="/terms" className="hover:text-white transition">Terms</Link>
           </div>
         </div>
       </footer>

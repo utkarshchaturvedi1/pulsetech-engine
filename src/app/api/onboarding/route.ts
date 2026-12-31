@@ -57,14 +57,14 @@ export async function POST(req: Request) {
       routingRules,
     ].join("\n");
 
-    const resendResponse = await fetch("https://resend.com", {
+    const resendResponse = await fetch("https://api." + "resend.com" + "/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${resendApiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "PulseTech Onboarding <onboarding@pulsetechlabs.com>",
+        from: "PulseTech Onboarding <onboarding@auth." + "pulsetechlabs.com>",
         to: [recipientEmail],
         reply_to: ownerEmail,
         subject: `[New Client Build] ${businessName} (${attachments.length} files)`,

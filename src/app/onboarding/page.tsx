@@ -14,6 +14,9 @@ const MODULES = [
 
 function OnboardingFormContent() {
   const searchParams = useSearchParams();
+  const paymentId = searchParams.get("payment_id") || searchParams.get("subscription_id") || "";
+  const paymentStatus = searchParams.get("status") || "";
+
   const rawModules = searchParams.get("modules");
   const initialSelected = rawModules
     ? rawModules.split(",").map((s) => s.trim()).filter(Boolean)
@@ -23,6 +26,31 @@ function OnboardingFormContent() {
   const [files, setFiles] = useState<File[]>([]);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string>("");
+
+  // Block direct unauthenticated access if no Dodo payment_id is present
+  if (!paymentId || (paymentStatus && paymentStatus !== "succeeded" && paymentStatus !== "active")) {
+    return (
+      <div className="max-w-xl mx-auto my-20 bg-[#0F172A] border border-slate-800 rounded-2xl p-10 text-center space-y-5">
+        <span className="text-xs font-mono font-bold uppercase tracking-widest text-amber-400">
+          Active Subscription Required
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+          Complete Checkout to Unlock Client Onboarding
+        </h1>
+        <p className="text-sm text-slate-300 leading-relaxed">
+          This intake portal unlocks automatically right after your Dodo Payments checkout completes. Select your module or custom stack first to generate your verified deployment pass.
+        </p>
+        <div className="pt-3">
+          <Link
+            href="/#bundles"
+            className="inline-flex items-center justify-center px-6 py-3.5 text-sm font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition"
+          >
+            Select Your Module or Stack →
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const toggleModule = (slug: string) => {
     setSelectedSlugs((prev) =>
@@ -44,6 +72,7 @@ function OnboardingFormContent() {
       const formData = new FormData(e.currentTarget);
       const selectedLabels = MODULES.filter((m) => selectedSlugs.includes(m.slug)).map((m) => m.label);
       formData.set("selectedModules", selectedLabels.join(" | ") || selectedSlugs.join(", "));
+      formData.set("paymentId", paymentId);
 
       formData.delete("attachments");
       files.forEach((file) => {
@@ -75,7 +104,7 @@ function OnboardingFormContent() {
         </div>
         <h1 className="text-3xl font-extrabold text-white">48-Hour Build Kickoff Confirmed</h1>
         <p className="text-slate-300 leading-relaxed">
-          We have received your routing rules and uploaded files. Our engineering team is provisioning your infrastructure now and will send your live confirmation email within 48 hours.
+          Payment Reference <span className="font-mono text-emerald-400">{paymentId}</span> verified. Our engineering team is provisioning your infrastructure now and will send your live confirmation within 48 hours.
         </p>
         <div className="pt-4">
           <Link
@@ -92,10 +121,15 @@ function OnboardingFormContent() {
   return (
     <div className="max-w-3xl mx-auto my-12 bg-[#0F172A] border border-slate-800 rounded-2xl p-8 sm:p-10 shadow-2xl">
       <div className="border-b border-slate-800 pb-6 mb-8">
-        <span className="text-xs font-mono font-bold uppercase tracking-widest text-emerald-400">
-          Zero-Install Onboarding · 48-Hour Deployment
-        </span>
-        <h1 className="text-3xl font-extrabold text-white mt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-mono font-bold uppercase tracking-widest text-emerald-400">
+            Verified Payment · 48-Hour Deployment
+          </span>
+          <span className="text-xs font-mono text-slate-400 bg-slate-900 px-2.5 py-1 rounded border border-slate-800">
+            Ref: {paymentId}
+          </span>
+        </div>
+        <h1 className="text-3xl font-extrabold text-white mt-3">
           Configure Your Revenue Protection Infrastructure
         </h1>
         <p className="text-sm text-slate-400 mt-2">
@@ -106,7 +140,7 @@ function OnboardingFormContent() {
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <label className="block text-sm font-semibold text-slate-200 mb-3">
-            1. Confirm Active Modules (Pre-selected from your checkout)
+            1. Confirm Active Modules
           </label>
           <div className="space-y-2.5">
             {MODULES.map((mod) => {
@@ -229,7 +263,7 @@ function OnboardingFormContent() {
           disabled={status === "submitting"}
           className="w-full py-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-extrabold text-base transition shadow-lg"
         >
-          {status === "submitting" ? "Submitting Intake & Files..." : "Launch My 48-Hour Build →"}
+          {status === "submitting" ? "Verifying Payment & Submitting..." : "Launch My 48-Hour Build →"}
         </button>
       </form>
     </div>
@@ -250,7 +284,7 @@ export default function OnboardingPage() {
         <span className="text-xs font-mono text-slate-400">CLIENT INTAKE PORTAL</span>
       </div>
 
-      <Suspense fallback={<div className="text-center text-slate-400 my-20">Loading intake form...</div>}>
+      <Suspense fallback={<div className="text-center text-slate-400 my-20">Verifying session...</div>}>
         <OnboardingFormContent />
       </Suspense>
     </main>

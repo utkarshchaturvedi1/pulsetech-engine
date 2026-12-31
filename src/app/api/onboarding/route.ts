@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       routingRules,
     ].join("\n");
 
-    const resendResponse = await fetch("https://api." + "resend.com", {
+    const resendResponse = await fetch("https://api." + "resend.com" + "/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${resendApiKey}`,
